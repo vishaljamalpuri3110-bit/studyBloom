@@ -1,0 +1,328 @@
+:root {
+  /* Official StudyBloom Palette */
+  --sb-background: #FFF8F0;
+  --sb-surface: #FFFFFF;
+  --sb-lavender: #EDE5F8;
+  --sb-primary: #8065B4;
+  --sb-primary-hover: #6D529E;
+  --sb-coral: #F5A18E;
+  --sb-coral-soft: #FDECE8;
+  --sb-mint: #DDF2E6;
+  --sb-text: #393344;
+  --sb-muted: #6E6676;
+  --sb-muted-subtle: #847C8B;
+  --sb-border: #EEE7EF;
+
+  /* Semantic Status Tokens */
+  --sb-success-bg: #DDF2E6;
+  --sb-success-text: #1B5E3F;
+  --sb-success-border: #9FD9B8;
+
+  --sb-warning-bg: #FEF3DC;
+  --sb-warning-text: #7A4B00;
+  --sb-warning-border: #F2CE84;
+
+  --sb-error-bg: #FCE5E0;
+  --sb-error-text: #8C2B1D;
+  --sb-error-border: #F5A18E;
+
+  --sb-info-bg: #EDE5F8;
+  --sb-info-text: #4B3577;
+  --sb-info-border: #CBB9EA;
+
+  /* Claude-Inspired Clean Sans-Serif Typography */
+  --sb-font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --sb-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --sb-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Restrained Editorial Type Scale */
+  --sb-text-hero: clamp(2rem, 4vw, 3rem);           /* 32-48px */
+  --sb-text-page-title: clamp(1.5rem, 2vw, 1.75rem); /* 24-28px */
+  --sb-text-section-title: clamp(1.125rem, 1.4vw, 1.375rem); /* 18-22px */
+  --sb-text-card-title: 1rem;                        /* 16px */
+  --sb-text-body: 0.9375rem;                         /* 15px */
+  --sb-text-label: 0.8125rem;                        /* 13px */
+  --sb-text-caption: 0.75rem;                        /* 12px */
+
+  /* Radii & Restrained Shadows */
+  --sb-radius-sm: 10px;
+  --sb-radius-md: 14px;
+  --sb-radius-lg: 20px;
+  --sb-shadow-sm: 0 1px 2px rgba(57, 51, 68, 0.04);
+  --sb-shadow-md: 0 8px 24px rgba(57, 51, 68, 0.06);
+  --sb-shadow-hover: 0 12px 28px rgba(128, 101, 180, 0.10);
+  --sb-transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  margin: 0;
+  padding: 0;
+  background-color: var(--sb-background);
+  color: var(--sb-text);
+  font-family: var(--sb-font-sans);
+  font-size: 16px;
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132, 124, 139, 0.35) transparent;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--sb-background);
+  color: var(--sb-text);
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-body);
+  font-weight: 400;
+  line-height: 1.62;
+  letter-spacing: -0.006em;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Enforce Inter consistently on interactive controls & dynamic content */
+button,
+input,
+select,
+textarea,
+label,
+table,
+th,
+td,
+dialog {
+  font-family: var(--sb-font-sans);
+  color: inherit;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--sb-font-mono);
+}
+
+h1, h2, h3, h4, .sb-heading-display {
+  font-family: var(--sb-font-sans);
+  color: var(--sb-text);
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  margin: 0;
+}
+
+.sb-hero-title {
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-hero);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.032em;
+  color: var(--sb-text);
+}
+
+.sb-page-title {
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-page-title);
+  font-weight: 600;
+  line-height: 1.26;
+  letter-spacing: -0.024em;
+  color: var(--sb-text);
+}
+
+.sb-section-title {
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-section-title);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.018em;
+  color: var(--sb-text);
+}
+
+.sb-card-title {
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-card-title);
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: -0.012em;
+  color: var(--sb-text);
+}
+
+.sb-body {
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-body);
+  line-height: 1.65;
+  color: var(--sb-text);
+}
+
+.sb-label {
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-label);
+  color: var(--sb-muted);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.sb-caption {
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-caption);
+  color: var(--sb-muted);
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.sb-input {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-border);
+  background-color: var(--sb-surface);
+  color: var(--sb-text);
+  font-family: var(--sb-font-sans);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  transition: border-color var(--sb-transition), box-shadow var(--sb-transition);
+}
+
+.sb-input:focus {
+  outline: none;
+  border-color: var(--sb-primary);
+  box-shadow: 0 0 0 3px rgba(128, 101, 180, 0.14);
+}
+
+/* Global & pane scrollbars (accessible, thin, unobtrusive) */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: rgba(132, 124, 139, 0.32);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(128, 101, 180, 0.5);
+}
+
+.sb-slim-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132, 124, 139, 0.25) transparent;
+}
+.sb-slim-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.sb-slim-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(132, 124, 139, 0.25);
+  border-radius: 9999px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sb-primary);
+  outline-offset: 2px;
+}
+
+/* Lightweight motion primitives */
+@keyframes sbFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sbFloatSoft {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes sbHeroEnter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sb-animate-enter {
+  animation: sbFadeSlideUp 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.sb-hero-enter {
+  animation: sbHeroEnter 540ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms both;
+}
+
+.sb-float-soft {
+  animation: sbFloatSoft 5.2s ease-in-out infinite;
+}
+
+.sb-float-soft-delayed {
+  animation: sbFloatSoft 5.8s ease-in-out 0.9s infinite;
+}
+
+.sb-card-interactive {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.sb-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sb-shadow-md);
+  border-color: #DCD2E6;
+}
+
+.sb-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 460ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sb-reveal.sb-reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Reduced motion support (OS level + user preference toggle) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .sb-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduced-motion='true'] .sb-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+}

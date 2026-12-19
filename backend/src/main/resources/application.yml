@@ -1,0 +1,90 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: 7d
+      cookie:
+        name: SB_SESSION
+        http-only: true
+        secure: ${APP_COOKIE_SECURE:false}
+        same-site: ${APP_COOKIE_SAME_SITE:Lax}
+        path: /
+
+spring:
+  application:
+    name: studybloom-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/studybloom}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/common,classpath:db/migration/postgresql
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: never
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 20MB
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:disabled-placeholder-client-id}
+            client-secret: ${GOOGLE_CLIENT_SECRET:disabled-placeholder-client-secret}
+            scope: openid,profile,email
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+  ai:
+    ollama:
+      base-url: ${APP_AI_OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        enabled: ${APP_AI_OLLAMA_ENABLED:false}
+        options:
+          model: ${APP_AI_OLLAMA_MODEL:gemma3:4b}
+
+app:
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:4200}
+  cors-allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  oauth2-redirect-uri: ${APP_OAUTH2_REDIRECT_URI:http://localhost:4200/dashboard}
+  mail:
+    enabled: ${APP_MAIL_ENABLED:false}
+    from: ${APP_MAIL_FROM:noreply@studybloom.app}
+  ai:
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${APP_AI_GEMINI_MODEL:gemini-2.5-flash}
+    timeout-seconds: ${APP_AI_TIMEOUT_SECONDS:45}
+    max-output-tokens: ${APP_AI_MAX_OUTPUT_TOKENS:4096}
+    ollama-enabled: ${APP_AI_OLLAMA_ENABLED:false}
+    embedding-dimension: ${APP_EMBEDDING_DIMENSION:384}
+    rag-top-k: ${APP_RAG_TOP_K:5}
+    rag-min-similarity: ${APP_RAG_MIN_SIMILARITY:0.35}
+  jdoodle:
+    base-url: ${JDOODLE_BASE_URL:https://api.jdoodle.com/v1}
+    client-id: ${JDOODLE_CLIENT_ID:}
+    client-secret: ${JDOODLE_CLIENT_SECRET:}
+    daily-quota-per-student: ${JDOODLE_DAILY_QUOTA:30}
+  ocr:
+    service-url: ${OCR_SERVICE_URL:http://localhost:8000}

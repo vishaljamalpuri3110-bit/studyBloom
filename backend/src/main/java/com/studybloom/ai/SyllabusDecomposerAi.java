@@ -1,0 +1,220 @@
+package com.studybloom.ai;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@Service
+public class SyllabusDecomposerAi {
+
+    public record TopicDraft(
+            String title,
+            String moduleName,
+            String description,
+            List<String> learningObjectives,
+            List<String> prerequisiteTitles,
+            int estimatedMinutes,
+            int difficultyLevel
+    ) {}
+
+    public record UnitDraft(
+            String title,
+            String description,
+            List<TopicDraft> topics
+    ) {}
+
+    public record SyllabusDraft(
+            List<UnitDraft> units,
+            String aiSource
+    ) {}
+
+    private static final Pattern UNIT_HEADING = Pattern.compile(
+            "^(?:unit|module|chapter|section)\\s*(?:[ivxlcdm]+|\\d+)[:.\\-\\s]+(.+)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private final AiModelGateway aiGateway;
+    private final PromptSanitizer sanitizer;
+    private final ObjectMapper objectMapper;
+    private final Validator validator;
+
+    public SyllabusDecomposerAi(
+            AiModelGateway aiGateway,
+            PromptSanitizer sanitizer,
+            ObjectMapper objectMapper,
+            Validator validator
+    ) {
+        this.aiGateway = aiGateway;
+        this.sanitizer = sanitizer;
+        this.objectMapper = objectMapper;
+        this.validator = validator;
+    }
+
+    public SyllabusDraft decompose(UUID userId, String subjectName, String filename, List<String> pageTexts) {
+        StringBuilder refBuilder = new StringBuilder();
+        int maxPages = Math.min(pageTexts.size(), 12);
+        for (int i = 0; i < maxPages; i++) {
+            String page = pageTexts.get(i);
+            if (page != null && !page.isBlank()) {
+                String clipped = page.length() > 2500 ? page.substring(0, 2500) : page;
+                refBuilder.append(sanitizer.wrapUntrustedReference(filename, i + 1, clipped)).append("\n");
+            }
+        }
+
+        String systemPrompt = PromptSanitizer.antiInjectionSystemRule() + "\n\n"
+                + "You are a university curriculum architect. Decompose the provided syllabus into clean JSON matching:\n"
+                + "{ \"units\": [ { \"title\": \"...\", \"description\": \"...\", \"topics\": [ "
+                + "{ \"title\": \"...\", \"moduleName\": \"...\", \"description\": \"...\", "
+                + "\"learningObjectives\": [\"...\"], \"prerequisiteTitles\": [\"...\"], "
+                + "\"estimatedMinutes\": 45, \"difficultyLevel\": 2 } ] } ] }\n"
+                + "Constraints: 1 to 10 units, 1 to 12 topics per unit, estimatedMinutes between 15 and 240, "
+                + "difficultyLevel between 1 and 3. Prerequisite titles must reference exact earlier topic titles.";
+
+        String userPrompt = "Subject: " + subjectName + "\n\nSyllabus content:\n" + refBuilder;
+
+        Optional<AiModelGateway.AiResponse> aiResp = aiGateway.generate(
+                userId, "SYLLABUS_DECOMPOSE", systemPrompt, userPrompt, true
+        );
+
+        if (aiResp.isPresent()) {
+            try {
+                String json = stripCodeFences(aiResp.get().text());
+                SyllabusDraft parsed = objectMapper.readValue(json, SyllabusDraft.class);
+                SyllabusDraft normalized = validateAndSanitize(parsed, aiResp.get().provider());
+                if (!normalized.units().isEmpty()) {
+                    return normalized;
+                }
+            } catch (Exception ignored) {
+                // Fall back to deterministic line parser if model JSON failed schema validation
+            }
+        }
+
+        return heuristicParse(subjectName, pageTexts);
+    }
+
+    private SyllabusDraft validateAndSanitize(SyllabusDraft draft, String provider) {
+        if (draft == null || draft.units() == null || draft.units().isEmpty()) {
+            return new SyllabusDraft(List.of(), provider);
+        }
+        Set<ConstraintViolation<SyllabusDraft>> violations = validator.validate(draft);
+        if (!violations.isEmpty()) {
+            return new SyllabusDraft(List.of(), provider);
+        }
+
+        List<UnitDraft> cleanUnits = new ArrayList<>();
+        for (UnitDraft unit : draft.units()) {
+            if (unit == null || unit.title() == null || unit.title().isBlank() || unit.topics() == null) {
+                continue;
+            }
+            List<TopicDraft> cleanTopics = new ArrayList<>();
+            for (TopicDraft topic : unit.topics()) {
+                if (topic == null || topic.title() == null || topic.title().isBlank()) continue;
+                int mins = Math.max(15, Math.min(240, topic.estimatedMinutes() <= 0 ? 35 : topic.estimatedMinutes()));
+                int diff = Math.max(1, Math.min(3, topic.difficultyLevel() <= 0 ? 1 : topic.difficultyLevel()));
+                cleanTopics.add(new TopicDraft(
+                        clip(topic.title().trim(), 190),
+                        topic.moduleName() != null ? clip(topic.moduleName().trim(), 150) : unit.title().trim(),
+                        topic.description() != null ? clip(topic.description().trim(), 900) : "",
+                        topic.learningObjectives() != null ? topic.learningObjectives().stream().limit(6).toList() : List.of(),
+                        topic.prerequisiteTitles() != null ? topic.prerequisiteTitles().stream().limit(4).toList() : List.of(),
+                        mins,
+                        diff
+                ));
+            }
+            if (!cleanTopics.isEmpty()) {
+                cleanUnits.add(new UnitDraft(
+                        clip(unit.title().trim(), 190),
+                        unit.description() != null ? clip(unit.description().trim(), 550) : "",
+                        cleanTopics
+                ));
+            }
+        }
+        return new SyllabusDraft(cleanUnits, provider);
+    }
+
+    /**
+     * Clearly labelled non-AI structural extraction when GEMINI_API_KEY is not configured or unreachable.
+     */
+    private SyllabusDraft heuristicParse(String subjectName, List<String> pageTexts) {
+        Map<String, List<TopicDraft>> grouped = new LinkedHashMap<>();
+        String currentUnit = "Unit 1: Core Foundations";
+
+        for (String page : pageTexts) {
+            if (page == null) continue;
+            for (String rawLine : page.split("\\R")) {
+                String trimmedRaw = rawLine.trim();
+                if (trimmedRaw.isEmpty() || isNoiseLine(trimmedRaw)) continue;
+                String line = trimmedRaw.replaceAll("^[•\\-*\\d.)\\s]+", "").trim();
+                if (line.length() < 6 || line.length() > 140) continue;
+                if (Character.isLowerCase(line.charAt(0)) || line.endsWith("...") || line.endsWith(",")) continue;
+
+                Matcher m = UNIT_HEADING.matcher(trimmedRaw);
+                if (m.matches()) {
+                    currentUnit = clip(trimmedRaw, 140);
+                    grouped.computeIfAbsent(currentUnit, k -> new ArrayList<>());
+                } else if (line.split("\\s+").length >= 2 && grouped.getOrDefault(currentUnit, List.of()).size() < 8) {
+                    grouped.computeIfAbsent(currentUnit, k -> new ArrayList<>())
+                            .add(new TopicDraft(
+                                    clip(line, 120),
+                                    currentUnit,
+                                    "Extracted from uploaded syllabus structure — review and edit before approving.",
+                                    List.of("Understand key concepts of " + clip(line, 80)),
+                                    List.of(),
+                                    35,
+                                    1
+                            ));
+                }
+            }
+        }
+
+        if (grouped.isEmpty()) {
+            grouped.put("Unit 1: " + clip(subjectName, 80), List.of(
+                    new TopicDraft(
+                            "Course Overview & Key Topics",
+                            "Unit 1",
+                            "Review and add topics from your syllabus before approving.",
+                            List.of("Identify core syllabus units"),
+                            List.of(),
+                            30,
+                            1
+                    )
+            ));
+        }
+
+        List<UnitDraft> units = grouped.entrySet().stream()
+                .filter(e -> !e.getValue().isEmpty())
+                .limit(10)
+                .map(e -> new UnitDraft(e.getKey(), "Extracted from uploaded syllabus", e.getValue()))
+                .toList();
+
+        return new SyllabusDraft(units, "HEURISTIC_FALLBACK");
+    }
+
+    private static String stripCodeFences(String text) {
+        String trimmed = text.trim();
+        if (trimmed.startsWith("```")) {
+            trimmed = trimmed.replaceFirst("^```(?:json)?\\s*", "");
+            trimmed = trimmed.replaceFirst("\\s*```$", "");
+        }
+        return trimmed.trim();
+    }
+
+    private static boolean isNoiseLine(String line) {
+        return line.matches("(?i)^(?:page\\s*\\d+.*|\\d{1,3}|university.*|semester\\s*[-:]?.*|course\\s*(?:code|outcomes?).*|credits?\\s*[:\\-].*|hours?\\s*[:\\-].*|text\\s*books?.*|reference\\s*books?.*)$");
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+}

@@ -1,0 +1,29 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+application-local.yml
+
+# Java / Maven
+backend/target/
+*.jar
+*.war
+*.class
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+
+# Python / OCR
+ocr-service/__pycache__/
+ocr-service/.venv/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/settings.json

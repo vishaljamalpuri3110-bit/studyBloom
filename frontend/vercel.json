@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://studybloom-backend.onrender.com/api/$1" },
+    { "source": "/oauth2/(.*)", "destination": "https://studybloom-backend.onrender.com/oauth2/$1" },
+    { "source": "/login/oauth2/(.*)", "destination": "https://studybloom-backend.onrender.com/login/oauth2/$1" },
+    { "source": "/ws/(.*)", "destination": "https://studybloom-backend.onrender.com/ws/$1" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
