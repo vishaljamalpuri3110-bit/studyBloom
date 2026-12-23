@@ -70,7 +70,7 @@ interface RoomState {
     >
       <sb-page-header
         title="Peer Battle"
-        subtitle="10 synchronized questions · 10 marks each (100 marks total) · Server-authoritative scoring."
+        subtitle="Host or join a live 10-question quiz room (10 marks each, 100 total) with real-time synchronized scoring."
       />
 
       @if (loading()) {
@@ -123,7 +123,7 @@ interface RoomState {
                 </div>
               </sb-study-card>
 
-              <sb-study-card title="Join by Room Code" subtitle="Enter a 6-character code">
+              <sb-study-card variant="soft" title="Join by Room Code" subtitle="Enter a 6-character code">
                 <div class="space-y-3">
                   <input
                     type="text"
@@ -252,6 +252,11 @@ interface RoomState {
                       </li>
                     }
                   </ul>
+                  <div class="pt-4 mt-4 border-t" style="border-color: var(--sb-border);">
+                    <sb-secondary-button size="sm" tone="neutral" [fullWidth]="true" (clicked)="leaveRoom()">
+                      Leave Room
+                    </sb-secondary-button>
+                  </div>
                 </sb-study-card>
               </div>
             }
@@ -407,6 +412,16 @@ export class PeerBattleComponent implements OnInit, OnDestroy {
         void this.advance();
       }
     }, 1000);
+  }
+
+  protected leaveRoom(): void {
+    if (this.pollHandle) clearInterval(this.pollHandle);
+    if (this.tickHandle) clearInterval(this.tickHandle);
+    this.pollHandle = null;
+    this.tickHandle = null;
+    this.lastAutoAdvanceIdx = -1;
+    this.room.set(null);
+    this.errorMessage.set('');
   }
 
   protected go(path: string): void {

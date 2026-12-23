@@ -8,12 +8,16 @@ import com.studybloom.common.OwnershipGuard;
 import com.studybloom.common.StudyBloomException;
 import com.studybloom.curriculum.Subject;
 import com.studybloom.curriculum.SubjectRepository;
+import com.studybloom.curriculum.Syllabus;
+import com.studybloom.curriculum.SyllabusRepository;
 import com.studybloom.curriculum.Topic;
 import com.studybloom.curriculum.TopicPrerequisite;
 import com.studybloom.curriculum.TopicPrerequisiteRepository;
 import com.studybloom.curriculum.TopicRepository;
 import com.studybloom.documents.DocumentChunk;
 import com.studybloom.documents.DocumentChunkRepository;
+import com.studybloom.documents.UploadedDocument;
+import com.studybloom.documents.UploadedDocumentRepository;
 import com.studybloom.gamification.GamificationService;
 import com.studybloom.mastery.MasteryService;
 import com.studybloom.mastery.TopicMastery;
@@ -25,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -74,13 +79,62 @@ public class LearningService {
             int intervalDays,
             double easeFactor,
             Instant nextReviewAt,
-            String lastRating
+            String lastRating,
+            Instant reviewedAt
+    ) {
+        public FlashcardDto(
+                UUID id,
+                UUID subjectId,
+                UUID topicId,
+                String topicTitle,
+                String frontText,
+                String backText,
+                String sourceType,
+                String sourceLabel,
+                int difficulty,
+                int repetition,
+                int intervalDays,
+                double easeFactor,
+                Instant nextReviewAt,
+                String lastRating
+        ) {
+            this(id, subjectId, topicId, topicTitle, frontText, backText, sourceType, sourceLabel,
+                    difficulty, repetition, intervalDays, easeFactor, nextReviewAt, lastRating, null);
+        }
+    }
+
+    public record FlashcardStatusDto(
+            UUID subjectId,
+            String subjectName,
+            String state,
+            UUID draftSyllabusId,
+            String draftAiSource,
+            int approvedTopicCount,
+            int uncoveredTopicCount,
+            int totalCardCount,
+            int dueCardCount,
+            int reviewedCardCount,
+            int uploadedDocumentCount,
+            int notesDocumentCount,
+            boolean aiConfigured,
+            Instant nextUpcomingReviewAt
+    ) {}
+
+    public record FlashcardGenerationResponse(
+            List<FlashcardDto> created,
+            int topicsProcessed,
+            int uncoveredTopicsRemaining,
+            int skippedExistingTopics,
+            String aiSource,
+            String warningMessage
     ) {}
 
     public record BatchGenerationResult(int topicsProcessed, int lessonsGenerated, int flashcardsCreated) {}
 
     private final TopicRepository topicRepository;
     private final SubjectRepository subjectRepository;
+    private final SyllabusRepository syllabusRepository;
+    private final UploadedDocumentRepository documentRepository;
     private final TopicPrerequisiteRepository prerequisiteRepository;
     private final TopicLessonRepository lessonRepository;
     private final DocumentChunkRepository chunkRepository;
@@ -98,6 +152,8 @@ public class LearningService {
     public LearningService(
             TopicRepository topicRepository,
             SubjectRepository subjectRepository,
+            SyllabusRepository syllabusRepository,
+            UploadedDocumentRepository documentRepository,
             TopicPrerequisiteRepository prerequisiteRepository,
             TopicLessonRepository lessonRepository,
             DocumentChunkRepository chunkRepository,
@@ -114,6 +170,8 @@ public class LearningService {
     ) {
         this.topicRepository = topicRepository;
         this.subjectRepository = subjectRepository;
+        this.syllabusRepository = syllabusRepository;
+        this.documentRepository = documentRepository;
         this.prerequisiteRepository = prerequisiteRepository;
         this.lessonRepository = lessonRepository;
         this.chunkRepository = chunkRepository;
@@ -243,6 +301,10 @@ public class LearningService {
         Topic topic = null;
         if (topicId != null) {
             topic = requireOwnedTopic(userId, topicId);
+            if (!topic.getSubjectId().equals(subjectId)) {
+                throw StudyBloomException.badRequest("TOPIC_SUBJECT_MISMATCH",
+                        "Selected topic belongs to a different subject.");
+            }
         }
         Flashcard card = flashcardRepository.save(
                 new Flashcard(userId, subjectId, topicId, front, back, sourceType, sourceLabel, difficulty)
@@ -253,7 +315,14 @@ public class LearningService {
 
     @Transactional
     public List<FlashcardDto> generateFlashcardsForTopic(UUID userId, UUID topicId) {
+        return generateFlashcardsForTopicWithMeta(userId, topicId).created();
+    }
+
+    @Transactional
+    public FlashcardGenerationResponse generateFlashcardsForTopicWithMeta(UUID userId, UUID topicId) {
         Topic topic = requireOwnedTopic(userId, topicId);
+        Subject subject = subjectRepository.findById(topic.getSubjectId())
+                .orElseThrow(() -> StudyBloomException.notFound("Subject not found."));
 
         StringBuilder richRef = new StringBuilder();
         if (topic.getLearningObjectives() != null && !topic.getLearningObjectives().isBlank()) {
@@ -270,16 +339,36 @@ public class LearningService {
                 richRef.append("Student personal notes: ").append(lesson.getPersonalNotes()).append("\n");
             }
         });
-        String pdfContext = collectTopicContext(userId, topic);
-        if (!pdfContext.isBlank()) {
-            richRef.append("Uploaded study material:\n").append(pdfContext);
+        TopicContext ctx = collectTopicContextWithSource(userId, topic);
+        if (!ctx.text().isBlank()) {
+            richRef.append("Uploaded study material:\n").append(ctx.text());
         }
 
-        List<ContentGeneratorAi.GeneratedFlashcard> generated = contentGeneratorAi.generateFlashcards(
+        ContentGeneratorAi.FlashcardGenerationResult result = contentGeneratorAi.generateFlashcardsWithMeta(
                 userId,
+                subject.getName(),
                 topic.getTitle(),
                 richRef.length() > 0 ? richRef.toString() : topic.getTitle()
         );
+
+        if (result.isHardFailure()) {
+            throw StudyBloomException.badRequest(
+                    result.errorCode() != null ? result.errorCode() : "FLASHCARD_AI_ERROR",
+                    result.message() != null ? result.message() : "Failed to generate flashcards from AI model."
+            );
+        }
+
+        String storedSourceType = result.isTemplateFallback() ? "TEMPLATE" : "AI";
+        String storedSourceLabel;
+        if (result.isTemplateFallback()) {
+            storedSourceLabel = "Starter Template · " + topic.getTitle();
+        } else if (!ctx.citationSummary().isBlank()) {
+            storedSourceLabel = ctx.citationSummary().length() > 250
+                    ? ctx.citationSummary().substring(0, 250)
+                    : ctx.citationSummary();
+        } else {
+            storedSourceLabel = topic.getTitle();
+        }
 
         // Deduplicate against existing cards for this user & subject
         Set<String> existingFronts = flashcardRepository.findByUserIdAndSubjectIdOrderByCreatedAtDesc(userId, topic.getSubjectId())
@@ -288,7 +377,7 @@ public class LearningService {
                 .collect(Collectors.toCollection(HashSet::new));
 
         List<FlashcardDto> created = new ArrayList<>();
-        for (ContentGeneratorAi.GeneratedFlashcard c : generated) {
+        for (ContentGeneratorAi.GeneratedFlashcard c : result.cards()) {
             String key = normalizeCardKey(c.frontText());
             if (existingFronts.contains(key)) {
                 continue;
@@ -300,30 +389,148 @@ public class LearningService {
                     topic.getId(),
                     c.frontText(),
                     c.backText(),
-                    "AI",
-                    topic.getTitle(),
+                    storedSourceType,
+                    storedSourceLabel,
                     c.difficulty()
             ));
         }
-        return created;
+        return new FlashcardGenerationResponse(
+                created,
+                1,
+                0,
+                0,
+                result.aiSource(),
+                result.message()
+        );
     }
 
     @Transactional
     public List<FlashcardDto> generateFlashcardsForSubject(UUID userId, UUID subjectId) {
+        return generateFlashcardsForSubjectBatch(userId, subjectId).created();
+    }
+
+    @Transactional
+    public FlashcardGenerationResponse generateFlashcardsForSubjectBatch(UUID userId, UUID subjectId) {
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> StudyBloomException.notFound("Subject not found."));
         ownershipGuard.verifyOwner(subject.getUserId(), userId, "subject");
 
         List<Topic> topics = topicRepository.findBySubjectIdOrderByOrderIndexAsc(subjectId);
         if (topics.isEmpty()) {
-            throw StudyBloomException.badRequest("NO_TOPICS", "Approve your syllabus topics first so flashcards can be generated for each topic.");
+            boolean hasDraft = syllabusRepository.findBySubjectIdOrderByCreatedAtDesc(subjectId).stream()
+                    .anyMatch(s -> "DRAFT".equalsIgnoreCase(s.getStatus()));
+            String msg = hasDraft
+                    ? "Your syllabus draft is saved but not approved yet. Approve it to unlock flashcard generation for each topic."
+                    : "Upload and approve a syllabus for " + subject.getName() + " first so flashcards can be generated for each topic.";
+            throw StudyBloomException.badRequest("NO_TOPICS", msg);
         }
 
+        Set<UUID> coveredTopicIds = flashcardRepository.findByUserIdAndSubjectIdOrderByCreatedAtDesc(userId, subjectId)
+                .stream()
+                .map(Flashcard::getTopicId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        List<Topic> uncovered = topics.stream()
+                .filter(t -> !coveredTopicIds.contains(t.getId()))
+                .toList();
+
+        // Prioritize uncovered approved topics so repeated runs cleanly cover every topic in the subject
+        List<Topic> targets = uncovered.isEmpty()
+                ? topics.stream().limit(4).toList()
+                : uncovered.stream().limit(6).toList();
+        int skippedExisting = uncovered.isEmpty() ? 0 : coveredTopicIds.size();
+
         List<FlashcardDto> created = new ArrayList<>();
-        for (Topic t : topics.stream().limit(4).toList()) {
-            created.addAll(generateFlashcardsForTopic(userId, t.getId()));
+        String lastSource = "AI";
+        String warning = null;
+        for (Topic t : targets) {
+            FlashcardGenerationResponse res = generateFlashcardsForTopicWithMeta(userId, t.getId());
+            created.addAll(res.created());
+            lastSource = res.aiSource();
+            if (res.warningMessage() != null && warning == null) {
+                warning = res.warningMessage();
+            }
         }
-        return created;
+        int remainingUncovered = Math.max(0, uncovered.size() - targets.size());
+        return new FlashcardGenerationResponse(
+                created,
+                targets.size(),
+                remainingUncovered,
+                skippedExisting,
+                lastSource,
+                warning
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public FlashcardStatusDto getSubjectFlashcardStatus(UUID userId, UUID subjectId) {
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> StudyBloomException.notFound("Subject not found."));
+        ownershipGuard.verifyOwner(subject.getUserId(), userId, "subject");
+
+        List<Topic> topics = topicRepository.findBySubjectIdOrderByOrderIndexAsc(subjectId);
+        List<Syllabus> syllabi = syllabusRepository.findBySubjectIdOrderByCreatedAtDesc(subjectId);
+        Syllabus pendingDraft = syllabi.stream()
+                .filter(s -> "DRAFT".equalsIgnoreCase(s.getStatus()))
+                .findFirst()
+                .orElse(null);
+
+        List<UploadedDocument> docs = documentRepository.findByUserIdAndSubjectIdOrderByCreatedAtDesc(userId, subjectId);
+        int notesCount = (int) docs.stream().filter(d -> "NOTES".equalsIgnoreCase(d.getDocType())).count();
+
+        List<Flashcard> subjectCards = flashcardRepository.findByUserIdAndSubjectIdOrderByCreatedAtDesc(userId, subjectId);
+        Set<UUID> cardIds = subjectCards.stream().map(Flashcard::getId).collect(Collectors.toSet());
+        Instant now = Instant.now();
+
+        List<FlashcardReview> subjectReviews = reviewRepository.findByUserId(userId).stream()
+                .filter(r -> cardIds.contains(r.getFlashcardId()))
+                .toList();
+        int dueCount = (int) subjectReviews.stream()
+                .filter(r -> r.getNextReviewAt() != null && !r.getNextReviewAt().isAfter(now))
+                .count();
+        int reviewedCount = (int) subjectReviews.stream()
+                .filter(r -> r.getRepetition() > 0 || r.getReviewedAt() != null)
+                .count();
+        Instant nextUpcoming = subjectReviews.stream()
+                .map(FlashcardReview::getNextReviewAt)
+                .filter(t -> t != null && t.isAfter(now))
+                .min(Instant::compareTo)
+                .orElse(null);
+
+        Set<UUID> coveredTopicIds = subjectCards.stream()
+                .map(Flashcard::getTopicId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        int uncoveredTopics = (int) topics.stream().filter(t -> !coveredTopicIds.contains(t.getId())).count();
+
+        String state;
+        if (topics.isEmpty()) {
+            state = pendingDraft != null ? "DRAFT_PENDING_APPROVAL" : "NO_SYLLABUS";
+        } else if (subjectCards.isEmpty()) {
+            state = "APPROVED_NO_CARDS";
+        } else if (dueCount > 0) {
+            state = "CARDS_DUE";
+        } else {
+            state = "CARDS_UP_TO_DATE";
+        }
+
+        return new FlashcardStatusDto(
+                subject.getId(),
+                subject.getName(),
+                state,
+                pendingDraft != null ? pendingDraft.getId() : null,
+                pendingDraft != null ? pendingDraft.getAiSource() : null,
+                topics.size(),
+                uncoveredTopics,
+                subjectCards.size(),
+                dueCount,
+                reviewedCount,
+                docs.size(),
+                notesCount,
+                contentGeneratorAi.isAnyModelConfigured(),
+                nextUpcoming
+        );
     }
 
     @Transactional(readOnly = true)
@@ -337,7 +544,7 @@ public class LearningService {
             cards = flashcardRepository.findByUserIdOrderByCreatedAtDesc(userId);
         }
         Map<UUID, FlashcardReview> reviewByCard = reviewRepository.findByUserId(userId).stream()
-                .collect(Collectors.toMap(FlashcardReview::getFlashcardId, Function.identity()));
+                .collect(Collectors.toMap(FlashcardReview::getFlashcardId, Function.identity(), (a, b) -> a));
         Map<UUID, String> topicTitles = topicRepository.findAllById(
                 cards.stream().map(Flashcard::getTopicId).filter(java.util.Objects::nonNull).collect(Collectors.toSet())
         ).stream().collect(Collectors.toMap(Topic::getId, Topic::getTitle));
@@ -350,9 +557,17 @@ public class LearningService {
 
     @Transactional(readOnly = true)
     public List<FlashcardDto> listDueFlashcards(UUID userId) {
+        return listDueFlashcards(userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FlashcardDto> listDueFlashcards(UUID userId, UUID subjectId) {
         Instant now = Instant.now();
         List<FlashcardReview> due = reviewRepository.findByUserIdAndNextReviewAtLessThanEqualOrderByNextReviewAtAsc(userId, now);
-        Map<UUID, Flashcard> cardById = flashcardRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+        List<Flashcard> scopedCards = subjectId != null
+                ? flashcardRepository.findByUserIdAndSubjectIdOrderByCreatedAtDesc(userId, subjectId)
+                : flashcardRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        Map<UUID, Flashcard> cardById = scopedCards.stream()
                 .collect(Collectors.toMap(Flashcard::getId, Function.identity()));
         Map<UUID, String> topicTitles = topicRepository.findAllById(
                 cardById.values().stream().map(Flashcard::getTopicId).filter(java.util.Objects::nonNull).collect(Collectors.toSet())
@@ -388,6 +603,28 @@ public class LearningService {
             }
         }
         gamificationService.recordStudyActivity(userId, 5);
+        return toFlashcardDto(card, review, topicTitle);
+    }
+
+    @Transactional
+    public FlashcardDto updateFlashcard(UUID userId, UUID flashcardId, String frontText, String backText, Integer difficulty) {
+        Flashcard card = flashcardRepository.findById(flashcardId)
+                .orElseThrow(() -> StudyBloomException.notFound("Flashcard not found."));
+        ownershipGuard.verifyOwner(card.getUserId(), userId, "flashcard");
+        if (frontText != null && !frontText.isBlank()) {
+            card.setFrontText(frontText);
+        }
+        if (backText != null && !backText.isBlank()) {
+            card.setBackText(backText);
+        }
+        if (difficulty != null) {
+            card.setDifficulty(difficulty);
+        }
+        flashcardRepository.save(card);
+        FlashcardReview review = reviewRepository.findByFlashcardId(flashcardId).orElse(null);
+        String topicTitle = card.getTopicId() != null
+                ? topicRepository.findById(card.getTopicId()).map(Topic::getTitle).orElse(card.getSourceLabel())
+                : card.getSourceLabel();
         return toFlashcardDto(card, review, topicTitle);
     }
 
@@ -442,18 +679,38 @@ public class LearningService {
         );
     }
 
+    private record TopicContext(String text, String citationSummary) {}
+
     private String collectTopicContext(UUID userId, Topic topic) {
+        return collectTopicContextWithSource(userId, topic).text();
+    }
+
+    private TopicContext collectTopicContextWithSource(UUID userId, Topic topic) {
         List<TutorAi.Citation> retrieved = retrievalService.retrieveRichContext(userId, topic.getSubjectId(), topic.getTitle());
         if (!retrieved.isEmpty()) {
-            return retrieved.stream()
+            String text = retrieved.stream()
                     .map(c -> "[" + c.filename() + ", p." + c.pageNumber() + "] " + c.excerpt())
                     .collect(Collectors.joining("\n\n"));
+            Set<String> refs = new LinkedHashSet<>();
+            for (TutorAi.Citation c : retrieved) {
+                refs.add(c.filename() + " p." + c.pageNumber());
+                if (refs.size() >= 3) break;
+            }
+            return new TopicContext(text, String.join(", ", refs));
         }
         List<DocumentChunk> chunks = chunkRepository.findByUserIdAndSubjectId(userId, topic.getSubjectId());
-        return chunks.stream()
-                .limit(3)
+        if (chunks.isEmpty()) {
+            return new TopicContext("", "");
+        }
+        List<DocumentChunk> top = chunks.stream().limit(3).toList();
+        String text = top.stream()
                 .map(c -> "[" + c.getFilename() + ", p." + c.getPageNumber() + "] " + c.getChunkText())
                 .collect(Collectors.joining("\n\n"));
+        Set<String> refs = new LinkedHashSet<>();
+        for (DocumentChunk c : top) {
+            refs.add(c.getFilename() + " p." + c.getPageNumber());
+        }
+        return new TopicContext(text, String.join(", ", refs));
     }
 
     private Topic requireOwnedTopic(UUID userId, UUID topicId) {
@@ -478,7 +735,8 @@ public class LearningService {
                 r != null ? r.getIntervalDays() : 0,
                 r != null ? r.getEaseFactor() : 2.5,
                 r != null ? r.getNextReviewAt() : c.getCreatedAt(),
-                r != null ? r.getLastRating() : null
+                r != null ? r.getLastRating() : null,
+                r != null ? r.getReviewedAt() : null
         );
     }
 

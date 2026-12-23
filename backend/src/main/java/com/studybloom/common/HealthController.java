@@ -24,13 +24,10 @@ public class HealthController {
     public Map<String, Object> health() {
         Integer dbCheck = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
         boolean aiConfigured = isConfiguredKey(appProperties.ai() != null ? appProperties.ai().geminiApiKey() : null);
-        boolean jdoodleConfigured = isConfiguredKey(appProperties.jdoodle() != null ? appProperties.jdoodle().clientId() : null)
-                && isConfiguredKey(appProperties.jdoodle() != null ? appProperties.jdoodle().clientSecret() : null);
         return Map.of(
                 "status", (dbCheck != null && dbCheck == 1) ? "UP" : "DEGRADED",
                 "database", (dbCheck != null && dbCheck == 1) ? "CONNECTED" : "UNAVAILABLE",
                 "aiConfigured", aiConfigured,
-                "jdoodleConfigured", jdoodleConfigured,
                 "timestamp", Instant.now().toString()
         );
     }

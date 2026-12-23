@@ -130,12 +130,6 @@ export const routes: Routes = [
       import('./features/planner/war-room.component').then((m) => m.WarRoomComponent),
   },
   {
-    path: 'coder-arena',
-    canActivate: [authGuard, onboardingGuard],
-    loadComponent: () =>
-      import('./features/coder/coder-arena.component').then((m) => m.CoderArenaComponent),
-  },
-  {
     path: 'viva-simulator',
     canActivate: [authGuard, onboardingGuard],
     loadComponent: () =>

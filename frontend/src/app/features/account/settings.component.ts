@@ -119,7 +119,7 @@ import {
             <span>
               <span class="block text-sm font-medium">Show optional &amp; experimental modules</span>
               <span class="block text-xs" style="color: var(--sb-muted);">
-                Reveals Peer Battle, Viva Simulator, Handwritten OCR, and YouTube Notes in navigation when needed.
+                Reveals Viva Simulator, Handwritten OCR, and YouTube Notes in navigation when needed.
               </span>
             </span>
           </label>

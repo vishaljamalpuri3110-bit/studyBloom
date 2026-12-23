@@ -54,6 +54,10 @@ public class PlannerService {
             LocalDate examDate,
             long daysRemaining,
             boolean warRoomActive,
+            int dailyBudgetMinutes,
+            int totalPlannedMinutes,
+            int overloadedDaysCount,
+            String scheduleWarning,
             List<PlanItemDto> items
     ) {}
 
@@ -66,6 +70,12 @@ public class PlannerService {
             long historicalPyqHits,
             int estimatedMinutes,
             double priorityScore
+    ) {}
+
+    public record WarRoomDefinitionDto(
+            UUID topicId,
+            String topicTitle,
+            String summary
     ) {}
 
     public record WarRoomResponse(
@@ -83,6 +93,8 @@ public class PlannerService {
             List<WarRoomTopicDto> redZoneTopics,
             List<WarRoomTopicDto> highFrequencyPyqTopics,
             List<String> recentMistakes,
+            List<WarRoomDefinitionDto> keyDefinitions,
+            String quickMermaidSyntax,
             String revisionSheetMarkdown
     ) {}
 
@@ -135,22 +147,39 @@ public class PlannerService {
 
     /**
      * Deterministic study-plan priority formula:
-     * priority = weakness(0..100) * 0.55 + pyqFrequency * 12.0 + timeFactor * 0.25
+     * priority = weakness(0..100) * 0.55 + pyqFrequency * 10.0 + timeFactor * 0.2 + difficultyBoost
      */
     public static double computePriorityScore(double masteryScore, long pyqCount, int estimatedMinutes) {
+        return computePriorityScore(masteryScore, pyqCount, estimatedMinutes, 1);
+    }
+
+    public static double computePriorityScore(double masteryScore, long pyqCount, int estimatedMinutes, int difficultyLevel) {
         double weakness = Math.max(0.0, 100.0 - masteryScore);
         double pyqWeight = Math.min(40.0, pyqCount * 10.0);
         double timeWeight = Math.min(20.0, estimatedMinutes / 5.0);
-        return Math.round((weakness * 0.55 + pyqWeight + timeWeight) * 10.0) / 10.0;
+        double diffWeight = Math.max(0, Math.min(3, difficultyLevel) - 1) * 4.0;
+        return Math.round((weakness * 0.55 + pyqWeight + timeWeight + diffWeight) * 10.0) / 10.0;
     }
 
     @Transactional
     public StudyPlanResponse generatePlan(UUID userId, UUID subjectId, LocalDate overrideExamDate) {
+        return generatePlan(userId, subjectId, overrideExamDate, null);
+    }
+
+    @Transactional
+    public StudyPlanResponse generatePlan(UUID userId, UUID subjectId, LocalDate overrideExamDate, Integer overrideDailyMinutes) {
         Subject subject = requireOwnedSubject(userId, subjectId);
         LocalDate examDate = overrideExamDate != null ? overrideExamDate : subject.getTargetExamDate();
         if (overrideExamDate != null) {
             subject.setTargetExamDate(overrideExamDate);
             subjectRepository.save(subject);
+        }
+
+        if (overrideDailyMinutes != null && overrideDailyMinutes >= 15 && overrideDailyMinutes <= 600) {
+            profileRepository.findById(userId).ifPresent(profile -> {
+                profile.setDailyStudyMinutes(overrideDailyMinutes);
+                profileRepository.save(profile);
+            });
         }
 
         List<Topic> topics = topicRepository.findBySubjectIdOrderByOrderIndexAsc(subjectId);
@@ -174,20 +203,25 @@ public class PlannerService {
         record RankedTopic(Topic topic, double priority, double mastery) {}
         List<RankedTopic> ranked = topics.stream()
                 .map(t -> {
-                    double m = masteryByTopic.containsKey(t.getId()) ? masteryByTopic.get(t.getId()).getMasteryScore() : 0.0;
+                    TopicMastery tm = masteryByTopic.get(t.getId());
+                    double m = tm != null ? tm.getMasteryScore() : 0.0;
+                    int mistakes = tm != null ? tm.getMistakeCount() : 0;
                     long pyq = pyqCounts.getOrDefault(t.getId(), 0L);
-                    return new RankedTopic(t, computePriorityScore(m, pyq, t.getEstimatedMinutes()), m);
+                    double basePriority = computePriorityScore(m, pyq, t.getEstimatedMinutes(), t.getDifficultyLevel());
+                    double mistakeBoost = Math.min(16.0, mistakes * 3.0);
+                    return new RankedTopic(t, Math.round((basePriority + mistakeBoost) * 10.0) / 10.0, m);
                 })
                 .sorted(Comparator.comparingDouble(RankedTopic::priority).reversed())
                 .toList();
 
         StudyPlan plan = planRepository.save(new StudyPlan(userId, subjectId, subject.getName() + " Plan", examDate));
 
+        int effectiveDailyBudget = Math.max(30, dailyBudget);
         int dayOffset = 0;
         int usedMinutesToday = 0;
         for (RankedTopic rt : ranked) {
             int mins = Math.max(15, rt.topic().getEstimatedMinutes());
-            if (usedMinutesToday > 0 && usedMinutesToday + mins > dailyBudget && dayOffset + 1 < daysUntil) {
+            if (usedMinutesToday > 0 && usedMinutesToday + mins > effectiveDailyBudget && dayOffset + 1 < daysUntil) {
                 dayOffset++;
                 usedMinutesToday = 0;
             }
@@ -214,9 +248,17 @@ public class PlannerService {
         LocalDate examDate = subject.getTargetExamDate();
         long daysRemaining = examDate != null ? ChronoUnit.DAYS.between(today, examDate) : -1;
         boolean warRoom = examDate != null && daysRemaining >= 0 && daysRemaining <= 1;
+        int dailyBudget = Math.max(30, profileRepository.findById(userId)
+                .map(StudentProfile::getDailyStudyMinutes)
+                .orElse(90));
 
         if (plans.isEmpty()) {
-            return new StudyPlanResponse(null, subject.getId(), subject.getName(), examDate, daysRemaining, warRoom, List.of());
+            return new StudyPlanResponse(
+                    null, subject.getId(), subject.getName(), examDate, daysRemaining, warRoom,
+                    dailyBudget, 0, 0,
+                    examDate != null && daysRemaining < 0 ? "Target exam date is in the past. Update it to generate a realistic schedule." : null,
+                    List.of()
+            );
         }
 
         StudyPlan latest = plans.get(0);
@@ -243,7 +285,23 @@ public class PlannerService {
                 })
                 .toList();
 
-        return new StudyPlanResponse(latest.getId(), subject.getId(), subject.getName(), examDate, daysRemaining, warRoom, items);
+        int totalPlanned = items.stream().mapToInt(PlanItemDto::plannedMinutes).sum();
+        Map<LocalDate, Integer> minutesByDay = items.stream()
+                .filter(it -> !it.completed())
+                .collect(Collectors.groupingBy(PlanItemDto::scheduledDate, Collectors.summingInt(PlanItemDto::plannedMinutes)));
+        int overloadedDays = (int) minutesByDay.values().stream().filter(m -> m > dailyBudget).count();
+        String warning = null;
+        if (examDate != null && daysRemaining < 0) {
+            warning = "Your target exam date is in the past. Update the date to reschedule accurately.";
+        } else if (overloadedDays > 0) {
+            warning = overloadedDays + " day(s) exceed your " + dailyBudget
+                    + " min daily study target because of the remaining workload before your exam. Focus on the highest-priority topics first or raise your daily target in Profile.";
+        }
+
+        return new StudyPlanResponse(
+                latest.getId(), subject.getId(), subject.getName(), examDate, daysRemaining, warRoom,
+                dailyBudget, totalPlanned, overloadedDays, warning, items
+        );
     }
 
     @Transactional
@@ -396,12 +454,18 @@ public class PlannerService {
                 .map(p -> p.title() + " (" + p.historicalPyqHits() + " question appearances)")
                 .toList();
         List<String> lessonSnippets = new ArrayList<>();
+        List<WarRoomDefinitionDto> keyDefinitions = new ArrayList<>();
+        String quickMermaid = null;
         for (WarRoomTopicDto wt : (redZone.isEmpty() ? all.stream().limit(5).toList() : redZone)) {
             TopicLesson tl = lessonByTopic.get(wt.topicId());
             if (tl != null && !"UNCONFIGURED".equals(tl.getAiSource()) && !"FALLBACK".equals(tl.getAiSource())) {
                 String excerpt = tl.getConceptExplanation();
                 if (excerpt.length() > 260) excerpt = excerpt.substring(0, 260) + "...";
                 lessonSnippets.add("**" + wt.title() + "**: " + excerpt);
+                keyDefinitions.add(new WarRoomDefinitionDto(wt.topicId(), wt.title(), excerpt));
+                if (quickMermaid == null && tl.getMermaidSyntax() != null && !tl.getMermaidSyntax().isBlank()) {
+                    quickMermaid = tl.getMermaidSyntax();
+                }
             } else {
                 topics.stream()
                         .filter(t -> t.getId().equals(wt.topicId()))
@@ -412,6 +476,7 @@ public class PlannerService {
                                     : t.getDescription();
                             if (obj != null && !obj.isBlank()) {
                                 lessonSnippets.add("**" + t.getTitle() + "**: " + obj);
+                                keyDefinitions.add(new WarRoomDefinitionDto(t.getId(), t.getTitle(), obj));
                             }
                         });
             }
@@ -450,6 +515,8 @@ public class PlannerService {
                 redZone,
                 topPyq,
                 recentMistakes,
+                keyDefinitions,
+                quickMermaid,
                 sheet
         );
     }

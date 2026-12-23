@@ -8,4 +8,5 @@ import java.util.UUID;
 public interface TopicPrerequisiteRepository extends JpaRepository<TopicPrerequisite, TopicPrerequisite.Pk> {
     List<TopicPrerequisite> findByTopicId(UUID topicId);
     List<TopicPrerequisite> findByTopicIdIn(List<UUID> topicIds);
+    void deleteByTopicIdIn(List<UUID> topicIds);
 }

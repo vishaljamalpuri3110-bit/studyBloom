@@ -11,7 +11,6 @@ public record AppProperties(
         String oauth2RedirectUri,
         MailProperties mail,
         AiProperties ai,
-        JdoodleProperties jdoodle,
         OcrProperties ocr
 ) {
     public record MailProperties(boolean enabled, String from) {}
@@ -25,13 +24,6 @@ public record AppProperties(
             int embeddingDimension,
             int ragTopK,
             double ragMinSimilarity
-    ) {}
-
-    public record JdoodleProperties(
-            String baseUrl,
-            String clientId,
-            String clientSecret,
-            int dailyQuotaPerStudent
     ) {}
 
     public record OcrProperties(String serviceUrl) {}

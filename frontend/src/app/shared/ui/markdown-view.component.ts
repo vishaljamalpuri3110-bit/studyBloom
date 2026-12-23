@@ -7,52 +7,63 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
   template: `<div class="sb-markdown" [innerHTML]="renderedHtml()"></div>`,
   styles: [`
     .sb-markdown {
-      font-size: 0.915rem;
-      line-height: 1.65;
+      font-size: 0.95rem;
+      line-height: 1.75;
       color: var(--sb-text);
       word-break: break-word;
     }
     .sb-markdown :first-child { margin-top: 0; }
     .sb-markdown :last-child { margin-bottom: 0; }
     .sb-markdown h2 {
-      font-size: 1.1rem;
+      font-size: 1.12rem;
       font-weight: 600;
-      margin: 1.1rem 0 0.5rem;
+      margin: 1.5rem 0 0.65rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--sb-border);
       color: var(--sb-text);
+      line-height: 1.35;
     }
     .sb-markdown h3, .sb-markdown h4 {
-      font-size: 0.975rem;
+      font-size: 1rem;
       font-weight: 600;
-      margin: 0.95rem 0 0.4rem;
-      color: var(--sb-text);
+      margin: 1.25rem 0 0.45rem;
+      color: var(--sb-primary-hover);
+      line-height: 1.4;
     }
     .sb-markdown p {
-      margin: 0.5rem 0;
+      margin: 0.8rem 0;
+      line-height: 1.75;
+    }
+    .sb-markdown hr {
+      border: 0;
+      border-top: 1px solid var(--sb-border);
+      margin: 1.4rem 0;
     }
     .sb-markdown ul, .sb-markdown ol {
-      margin: 0.5rem 0 0.75rem;
-      padding-left: 1.35rem;
+      margin: 0.75rem 0 1rem;
+      padding-left: 1.5rem;
     }
     .sb-markdown li {
-      margin: 0.25rem 0;
+      margin: 0.42rem 0;
+      line-height: 1.7;
     }
     .sb-markdown pre {
-      margin: 0.75rem 0;
-      padding: 0.85rem 1rem;
+      margin: 1rem 0;
+      padding: 0.95rem 1.1rem;
       border-radius: 12px;
       background-color: var(--sb-background);
       border: 1px solid var(--sb-border);
       overflow-x: auto;
       font-family: var(--sb-font-mono);
-      font-size: 0.8rem;
-      line-height: 1.5;
+      font-size: 0.82rem;
+      line-height: 1.6;
     }
     .sb-markdown code {
       font-family: var(--sb-font-mono);
       font-size: 0.84em;
       background-color: var(--sb-lavender);
       color: var(--sb-primary-hover);
-      padding: 0.1rem 0.35rem;
+      padding: 0.12rem 0.38rem;
       border-radius: 6px;
     }
     .sb-markdown pre code {
@@ -64,12 +75,16 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
       font-weight: 600;
       color: var(--sb-text);
     }
+    .sb-markdown em {
+      font-style: italic;
+      color: var(--sb-muted);
+    }
     .sb-markdown blockquote {
-      margin: 0.65rem 0;
-      padding: 0.5rem 0.85rem;
+      margin: 1rem 0;
+      padding: 0.75rem 1rem;
       border-left: 3px solid var(--sb-primary);
       background-color: var(--sb-background);
-      border-radius: 0 10px 10px 0;
+      border-radius: 0 12px 12px 0;
       color: var(--sb-muted);
     }
   `],
@@ -127,6 +142,12 @@ export class MarkdownViewComponent {
         continue;
       }
 
+      if (/^([-*_]){3,}$/.test(trimmed)) {
+        closeLists();
+        out.push('<hr />');
+        continue;
+      }
+
       if (/^#{1,2}\s+/.test(trimmed)) {
         closeLists();
         out.push(`<h2>${this.formatInline(trimmed.replace(/^#{1,2}\s+/, ''))}</h2>`);
@@ -140,6 +161,11 @@ export class MarkdownViewComponent {
       if (/^####\s+/.test(trimmed)) {
         closeLists();
         out.push(`<h4>${this.formatInline(trimmed.replace(/^####\s+/, ''))}</h4>`);
+        continue;
+      }
+      if (/^\*\*([^*]+)\*\*:?\s*$/.test(trimmed)) {
+        closeLists();
+        out.push(`<h3>${this.formatInline(trimmed.replace(/^\*\*([^*]+)\*\*:?\s*$/, '$1'))}</h3>`);
         continue;
       }
       if (/^>\s+/.test(trimmed)) {
@@ -185,8 +211,8 @@ export class MarkdownViewComponent {
     escaped = escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
     // Bold
     escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    // Italic
-    escaped = escaped.replace(/(^|\s)\*([^*]+)\*(?=\s|[.,;:!?]|$)/g, '$1<em>$2</em>');
+    // Italic (supports (*file.pdf*), "*word*", and standalone *phrase*)
+    escaped = escaped.replace(/(^|[\s(\["'])\*([^*\n]+)\*(?=$|[\s).,;:!?\]]|&quot;|&#39;)/g, '$1<em>$2</em>');
     // Clean math delimiters into readable formatted inline code if LaTeX $$ / $
     escaped = escaped.replace(/\$([^$]+)\$/g, '<code>$1</code>');
     return escaped;

@@ -1,5 +1,7 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
 import { extractApiErrorMessage } from '../../core/http/api.interceptor';
 import {
@@ -93,7 +95,7 @@ import { CurriculumService, SubjectDetail } from './curriculum.service';
                       [title]="topic.title"
                       [unitLabel]="topic.moduleName || unit.title"
                       [estimatedMinutes]="topic.estimatedMinutes"
-                      [masteryScore]="0"
+                      [masteryScore]="masteryFor(topic.id)"
                       (selected)="go('/learn/' + topic.id)"
                     />
                   }
@@ -109,12 +111,14 @@ import { CurriculumService, SubjectDetail } from './curriculum.service';
 export class SubjectDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
   private readonly curriculum = inject(CurriculumService);
   protected readonly auth = inject(AuthStore);
 
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal('');
   protected readonly subject = signal<SubjectDetail | null>(null);
+  private readonly masteryByTopic = signal<Record<string, number>>({});
 
   async ngOnInit(): Promise<void> {
     const subjectId = this.route.snapshot.paramMap.get('subjectId');
@@ -123,12 +127,29 @@ export class SubjectDetailComponent implements OnInit {
       return;
     }
     try {
-      this.subject.set(await this.curriculum.getSubject(subjectId));
+      const [detail, readiness] = await Promise.all([
+        this.curriculum.getSubject(subjectId),
+        firstValueFrom(
+          this.http.get<{ topics: Array<{ topicId: string; masteryScore: number }> }>(
+            `/api/mastery/subjects/${subjectId}`
+          )
+        ).catch(() => ({ topics: [] })),
+      ]);
+      this.subject.set(detail);
+      const map: Record<string, number> = {};
+      for (const t of readiness.topics) {
+        map[t.topicId] = t.masteryScore;
+      }
+      this.masteryByTopic.set(map);
     } catch (err) {
       this.errorMessage.set(extractApiErrorMessage(err));
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected masteryFor(topicId: string): number {
+    return this.masteryByTopic()[topicId] ?? 0;
   }
 
   protected go(path: string): void {

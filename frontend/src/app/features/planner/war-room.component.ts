@@ -12,6 +12,7 @@ import {
   MarkdownViewComponent,
   MascotMessageComponent,
   MasteryBadgeComponent,
+  MermaidViewerComponent,
   PageHeaderComponent,
   PrimaryButtonComponent,
   SecondaryButtonComponent,
@@ -30,6 +31,12 @@ interface WarRoomTopic {
   priorityScore: number;
 }
 
+interface WarRoomDefinition {
+  topicId: string;
+  topicTitle: string;
+  summary: string;
+}
+
 interface WarRoomResponse {
   subjectId: string;
   subjectName: string;
@@ -45,6 +52,8 @@ interface WarRoomResponse {
   redZoneTopics: WarRoomTopic[];
   highFrequencyPyqTopics: WarRoomTopic[];
   recentMistakes: string[];
+  keyDefinitions?: WarRoomDefinition[];
+  quickMermaidSyntax?: string | null;
   revisionSheetMarkdown: string;
 }
 
@@ -63,6 +72,7 @@ interface WarRoomResponse {
     EmptyStateComponent,
     LoadingStateComponent,
     MarkdownViewComponent,
+    MermaidViewerComponent,
   ],
   template: `
     <sb-app-shell
@@ -227,7 +237,31 @@ interface WarRoomResponse {
             </sb-study-card>
           }
 
-          <sb-study-card title="One-Page Revision Sheet" subtitle="Built strictly from your approved topics, lessons, and mistakes">
+          @if (wr.keyDefinitions && wr.keyDefinitions.length > 0) {
+            <sb-study-card title="Quick Definitions & Key Focus Points" subtitle="Pulled from your approved syllabus objectives and saved lessons">
+              <dl class="m-0 divide-y text-sm" style="border-color: var(--sb-border);">
+                @for (def of wr.keyDefinitions; track def.topicId) {
+                  <div class="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <dt class="font-semibold">{{ def.topicTitle }}</dt>
+                      <dd class="m-0 mt-0.5 text-xs leading-relaxed" style="color: var(--sb-muted);">{{ def.summary }}</dd>
+                    </div>
+                    <sb-secondary-button size="sm" tone="neutral" (clicked)="go('/learn/' + def.topicId)">
+                      Open
+                    </sb-secondary-button>
+                  </div>
+                }
+              </dl>
+            </sb-study-card>
+          }
+
+          @if (wr.quickMermaidSyntax) {
+            <sb-study-card title="Priority Concept Diagram" subtitle="Visual refresher from your red-zone lesson">
+              <sb-mermaid-viewer [syntax]="wr.quickMermaidSyntax" />
+            </sb-study-card>
+          }
+
+          <sb-study-card variant="flat" title="One-Page Revision Sheet" subtitle="Built strictly from your approved topics, lessons, and mistakes">
             @if (wr.revisionSheetMarkdown) {
               <sb-markdown-view [content]="wr.revisionSheetMarkdown" />
             } @else {

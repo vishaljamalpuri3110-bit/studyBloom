@@ -45,6 +45,40 @@ export interface FlashcardItem {
   easeFactor: number;
   nextReviewAt: string;
   lastRating: string | null;
+  reviewedAt?: string | null;
+}
+
+export type FlashcardDeckState =
+  | 'NO_SYLLABUS'
+  | 'DRAFT_PENDING_APPROVAL'
+  | 'APPROVED_NO_CARDS'
+  | 'CARDS_UP_TO_DATE'
+  | 'CARDS_DUE';
+
+export interface FlashcardStatusResponse {
+  subjectId: string;
+  subjectName: string;
+  state: FlashcardDeckState;
+  draftSyllabusId: string | null;
+  draftAiSource: string | null;
+  approvedTopicCount: number;
+  uncoveredTopicCount: number;
+  totalCardCount: number;
+  dueCardCount: number;
+  reviewedCardCount: number;
+  uploadedDocumentCount: number;
+  notesDocumentCount: number;
+  aiConfigured: boolean;
+  nextUpcomingReviewAt: string | null;
+}
+
+export interface FlashcardGenerationResponse {
+  created: FlashcardItem[];
+  topicsProcessed: number;
+  uncoveredTopicsRemaining: number;
+  skippedExistingTopics: number;
+  aiSource: string;
+  warningMessage: string | null;
 }
 
 export interface BatchGenerationResult {
@@ -152,8 +186,15 @@ export class LearningApiService {
     return firstValueFrom(this.http.get<FlashcardItem[]>(`/api/flashcards${qs ? '?' + qs : ''}`));
   }
 
-  dueFlashcards(): Promise<FlashcardItem[]> {
-    return firstValueFrom(this.http.get<FlashcardItem[]>('/api/flashcards/due'));
+  getFlashcardStatus(subjectId: string): Promise<FlashcardStatusResponse> {
+    return firstValueFrom(
+      this.http.get<FlashcardStatusResponse>(`/api/flashcards/status?subjectId=${encodeURIComponent(subjectId)}`)
+    );
+  }
+
+  dueFlashcards(subjectId?: string): Promise<FlashcardItem[]> {
+    const url = subjectId ? `/api/flashcards/due?subjectId=${encodeURIComponent(subjectId)}` : '/api/flashcards/due';
+    return firstValueFrom(this.http.get<FlashcardItem[]>(url));
   }
 
   async createFlashcard(payload: {
@@ -172,6 +213,13 @@ export class LearningApiService {
     return firstValueFrom(this.http.post<FlashcardItem[]>(`/api/flashcards/generate/${topicId}`, {}));
   }
 
+  async generateFlashcardsWithMeta(topicId: string): Promise<FlashcardGenerationResponse> {
+    await this.auth.ensureCsrfCookie();
+    return firstValueFrom(
+      this.http.post<FlashcardGenerationResponse>(`/api/flashcards/generate/${topicId}/meta`, {})
+    );
+  }
+
   async generateFlashcardsForSubject(subjectId: string): Promise<FlashcardItem[]> {
     await this.auth.ensureCsrfCookie();
     return firstValueFrom(
@@ -179,9 +227,24 @@ export class LearningApiService {
     );
   }
 
+  async generateFlashcardsBatch(subjectId: string): Promise<FlashcardGenerationResponse> {
+    await this.auth.ensureCsrfCookie();
+    return firstValueFrom(
+      this.http.post<FlashcardGenerationResponse>(`/api/flashcards/generate-subject/${subjectId}/batch`, {})
+    );
+  }
+
   async reviewFlashcard(flashcardId: string, rating: 'AGAIN' | 'HARD' | 'GOOD' | 'EASY'): Promise<FlashcardItem> {
     await this.auth.ensureCsrfCookie();
     return firstValueFrom(this.http.post<FlashcardItem>(`/api/flashcards/${flashcardId}/review`, { rating }));
+  }
+
+  async updateFlashcard(
+    flashcardId: string,
+    payload: { frontText: string; backText: string; difficulty?: number }
+  ): Promise<FlashcardItem> {
+    await this.auth.ensureCsrfCookie();
+    return firstValueFrom(this.http.put<FlashcardItem>(`/api/flashcards/${flashcardId}`, payload));
   }
 
   async deleteFlashcard(flashcardId: string): Promise<void> {

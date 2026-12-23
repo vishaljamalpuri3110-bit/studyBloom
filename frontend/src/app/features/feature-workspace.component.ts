@@ -104,16 +104,6 @@ const WORKSPACES: Record<string, WorkspaceConfig> = {
     primaryLabel: 'Open Study Planner',
     primaryRoute: '/study-planner',
   },
-  'coder-arena': {
-    eyebrow: 'Sandboxed Coding Practice',
-    title: 'Coder Arena',
-    subtitle: 'Solve syllabus-linked programming exercises in a clean editor evaluated by a remote sandbox.',
-    character: 'sora',
-    pose: 'studying',
-    guidance: 'Select a programming topic from your syllabus to load starter code and test cases.',
-    primaryLabel: 'Back to Dashboard',
-    primaryRoute: '/dashboard',
-  },
   'viva-simulator': {
     eyebrow: 'Oral Assessment Prep',
     title: 'Viva Simulator',

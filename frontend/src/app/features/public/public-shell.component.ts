@@ -167,11 +167,11 @@ import { BRAND_LOGO_LIGHT, PrimaryButtonComponent, SecondaryButtonComponent } fr
       </main>
 
       <!-- Clean minimal footer -->
-      <footer class="border-t border-[var(--sb-border)] bg-white/70">
-        <div class="mx-auto max-w-6xl px-5 sm:px-8 py-12">
+      <footer class="border-t border-[var(--sb-border)] bg-white/80">
+        <div class="mx-auto max-w-6xl px-5 sm:px-8 py-14">
           <div class="grid grid-cols-1 gap-8 md:grid-cols-12">
             <div class="md:col-span-5 space-y-3">
-              <a routerLink="/" class="inline-flex items-center gap-2.5">
+              <a routerLink="/" class="inline-flex items-center gap-2.5 no-underline">
                 <img
                   [src]="logoUrl"
                   alt="StudyBloom flower logo"
@@ -187,8 +187,8 @@ import { BRAND_LOGO_LIGHT, PrimaryButtonComponent, SecondaryButtonComponent } fr
             </div>
 
             <div class="md:col-span-2 space-y-2.5">
-              <p class="text-xs font-semibold text-[var(--sb-text)]">Product</p>
-              <ul class="space-y-2 text-sm text-[var(--sb-muted)]">
+              <p class="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--sb-muted-subtle)]">Product</p>
+              <ul class="list-none p-0 m-0 space-y-2 text-sm text-[var(--sb-muted)]">
                 <li><a routerLink="/features" class="footer-link">Features</a></li>
                 <li><a routerLink="/" fragment="how-it-works" class="footer-link">How It Works</a></li>
                 <li><a routerLink="/" fragment="companions" class="footer-link">Companions</a></li>
@@ -197,19 +197,19 @@ import { BRAND_LOGO_LIGHT, PrimaryButtonComponent, SecondaryButtonComponent } fr
             </div>
 
             <div class="md:col-span-2 space-y-2.5">
-              <p class="text-xs font-semibold text-[var(--sb-text)]">Company</p>
-              <ul class="space-y-2 text-sm text-[var(--sb-muted)]">
+              <p class="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--sb-muted-subtle)]">Company</p>
+              <ul class="list-none p-0 m-0 space-y-2 text-sm text-[var(--sb-muted)]">
                 <li><a routerLink="/about" class="footer-link">About StudyBloom</a></li>
                 <li><a routerLink="/contact" class="footer-link">Contact & Support</a></li>
               </ul>
             </div>
 
             <div class="md:col-span-3 space-y-2.5">
-              <p class="text-xs font-semibold text-[var(--sb-text)]">Student Portal</p>
-              <ul class="space-y-2 text-sm text-[var(--sb-muted)]">
+              <p class="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--sb-muted-subtle)]">Student Portal</p>
+              <ul class="list-none p-0 m-0 space-y-2 text-sm text-[var(--sb-muted)]">
                 @if (auth.isAuthenticated()) {
                   <li><a routerLink="/dashboard" class="footer-link">Open Dashboard</a></li>
-                  <li><a routerLink="/syllabus" class="footer-link">Upload Syllabus</a></li>
+                  <li><a routerLink="/syllabus" class="footer-link">Syllabus &amp; Notes</a></li>
                   <li><a routerLink="/study-planner" class="footer-link">Study Planner</a></li>
                 } @else {
                   <li><a routerLink="/login" class="footer-link">Student Login</a></li>
@@ -219,9 +219,9 @@ import { BRAND_LOGO_LIGHT, PrimaryButtonComponent, SecondaryButtonComponent } fr
             </div>
           </div>
 
-          <div class="mt-10 pt-6 border-t border-[var(--sb-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--sb-muted)]">
-            <p>StudyBloom — Personal AI Study Companion for Students.</p>
-            <p>Built with deterministic mastery tracking and syllabus-grounded study tools.</p>
+          <div class="mt-10 pt-6 border-t border-[var(--sb-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--sb-muted-subtle)]">
+            <p class="m-0">StudyBloom — Personal AI Study Companion for Students.</p>
+            <p class="m-0">Deterministic mastery tracking &amp; syllabus-grounded learning.</p>
           </div>
         </div>
       </footer>
@@ -234,10 +234,10 @@ import { BRAND_LOGO_LIGHT, PrimaryButtonComponent, SecondaryButtonComponent } fr
         color: var(--sb-text);
       }
       .public-header {
-        background: rgba(255, 248, 240, 0.9);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--sb-border);
+        background: rgba(250, 248, 245, 0.86);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid rgba(234, 228, 236, 0.85);
       }
       .nav-link {
         display: inline-flex;
@@ -247,18 +247,21 @@ import { BRAND_LOGO_LIGHT, PrimaryButtonComponent, SecondaryButtonComponent } fr
         font-size: 0.875rem;
         font-weight: 500;
         color: var(--sb-muted);
-        transition: background-color 150ms ease, color 150ms ease;
+        text-decoration: none;
+        transition: background-color 160ms ease, color 160ms ease;
       }
       .nav-link:hover {
         color: var(--sb-text);
-        background: rgba(237, 229, 248, 0.55);
+        background: var(--sb-surface-muted);
       }
       .nav-link-active {
-        color: var(--sb-primary);
+        color: var(--sb-primary-hover);
         background: var(--sb-lavender);
         font-weight: 600;
       }
       .footer-link {
+        color: inherit;
+        text-decoration: none;
         transition: color 150ms ease;
       }
       .footer-link:hover {

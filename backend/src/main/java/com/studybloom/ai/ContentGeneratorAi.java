@@ -130,23 +130,108 @@ public class ContentGeneratorAi {
         );
     }
 
+    public record FlashcardGenerationResult(
+            List<GeneratedFlashcard> cards,
+            String aiSource,
+            String errorCode,
+            String message
+    ) {
+        public boolean isTemplateFallback() {
+            return "TEMPLATE".equals(aiSource);
+        }
+
+        public boolean isHardFailure() {
+            return "AI_ERROR".equals(aiSource) || "AI_MALFORMED".equals(aiSource);
+        }
+    }
+
+    public boolean isAnyModelConfigured() {
+        return aiGateway.isAnyModelConfigured();
+    }
+
     public List<GeneratedFlashcard> generateFlashcards(UUID userId, String topicTitle, String referenceText) {
+        return generateFlashcardsWithMeta(userId, "Approved Curriculum", topicTitle, referenceText).cards();
+    }
+
+    public FlashcardGenerationResult generateFlashcardsWithMeta(
+            UUID userId,
+            String subjectName,
+            String topicTitle,
+            String referenceText
+    ) {
+        String safeSubject = (subjectName == null || subjectName.isBlank()) ? "Approved Curriculum" : subjectName.trim();
         String systemPrompt = PromptSanitizer.antiInjectionSystemRule() + "\n\n"
-                + "Generate 4 to 6 high-utility active-recall Q&A flashcards as JSON array:\n"
-                + "[ { \"frontText\": \"Clear specific question?\", \"backText\": \"Concise accurate answer\", \"difficulty\": 2 } ]\n"
-                + "Rules: difficulty must be 1 (Easy), 2 (Medium), or 3 (Hard). "
-                + "Never copy raw broken PDF fragments or headers. Make every front a real study question and every back a self-contained answer.";
+                + """
+You are STUDYBLOOM FLASHCARD GENERATOR, an academic active-recall learning engine.
 
-        String userPrompt = "Topic: " + topicTitle + "\nReference material:\n"
-                + sanitizer.wrapUntrustedBlock("topic_reference", referenceText);
+YOUR PRIMARY RESPONSIBILITY:
+Create accurate, useful flashcards that help students understand and remember approved syllabus concepts.
 
-        Optional<AiModelGateway.AiResponse> resp = aiGateway.generate(
+CONTENT RULES:
+1. Generate flashcards only from supplied study material and approved syllabus topics.
+2. Cover important definitions, concepts, terminology, processes, comparisons and applications.
+3. Each flashcard must test one clear learning objective.
+4. Keep questions specific and unambiguous.
+5. Keep answers concise but sufficiently informative.
+6. Use simple student-friendly language.
+7. Include explanations where necessary.
+8. Avoid duplicate and repetitive flashcards.
+9. Prioritize conceptual understanding over rote memorization.
+10. Do not introduce unsupported facts.
+
+QUESTION QUALITY:
+1. Questions must require meaningful recall.
+2. Avoid vague questions such as "Explain everything about this topic."
+3. Use comparison questions when two concepts are commonly confused.
+4. Use process questions when understanding sequence matters.
+5. Use application questions when the material supports practical examples.
+6. Do not make answers unnecessarily long.
+
+SOURCE ACCURACY:
+1. Every factual answer must be supported by supplied content.
+2. Never fabricate citations or source pages.
+3. Preserve important academic terminology.
+4. If information is insufficient, do not generate a flashcard from it.
+
+STRICT OUTPUT FORMAT:
+Return ONLY valid JSON matching the application's required flashcard DTO.
+Do not include Markdown or additional explanations.
+Use only permitted fields and correct data types.
+Never invent missing source references.
+
+Generate educational flashcards, not random trivia.
+
+Required JSON array structure:
+[ { "frontText": "Clear specific question?", "backText": "Concise accurate answer", "difficulty": 2 } ]
+difficulty must be 1 (Easy), 2 (Medium), or 3 (Hard).
+""";
+
+        String learningMaterial = sanitizer.wrapUntrustedBlock("topic_reference", referenceText);
+        String userPrompt = """
+Generate flashcards for the following approved topic.
+
+Subject:
+%s
+
+Topic:
+%s
+
+Learning material:
+%s
+
+Requested flashcard count:
+%s
+
+Return only the required JSON structure.
+""".formatted(safeSubject, topicTitle, learningMaterial, "4 to 6");
+
+        AiModelGateway.AiAttempt attempt = aiGateway.generateAttempt(
                 userId, "FLASHCARD_GENERATE", systemPrompt, userPrompt, true
         );
-        if (resp.isPresent()) {
+        if (attempt.isSuccess()) {
             try {
                 List<GeneratedFlashcard> cards = objectMapper.readValue(
-                        stripFences(resp.get().text()), new TypeReference<>() {}
+                        stripFences(attempt.response().get().text()), new TypeReference<>() {}
                 );
                 Set<String> seenFronts = new LinkedHashSet<>();
                 List<GeneratedFlashcard> clean = new ArrayList<>();
@@ -159,14 +244,35 @@ public class ContentGeneratorAi {
                     clean.add(new GeneratedFlashcard(f, b, Math.max(1, Math.min(3, c.difficulty() <= 0 ? 2 : c.difficulty()))));
                     if (clean.size() >= 8) break;
                 }
-                if (!clean.isEmpty()) return clean;
-            } catch (Exception ignored) {
-                // Fall back to structured syllabus-aware cards below
+                if (!clean.isEmpty()) {
+                    return new FlashcardGenerationResult(clean, attempt.response().get().provider(), null, null);
+                }
+                return new FlashcardGenerationResult(
+                        List.of(),
+                        "AI_MALFORMED",
+                        "AI_MALFORMED",
+                        "The AI model returned an empty or unusable flashcard list for \"" + topicTitle + "\". Please retry."
+                );
+            } catch (Exception ex) {
+                return new FlashcardGenerationResult(
+                        List.of(),
+                        "AI_MALFORMED",
+                        "AI_MALFORMED",
+                        "The AI model returned malformed JSON while generating flashcards for \"" + topicTitle + "\". Please retry."
+                );
             }
         }
 
-        // Structured study-question templates derived from topic & objectives (no raw PDF fragment dumping)
-        return List.of(
+        // If Gemini/Ollama IS configured but returned an actual API error, surface it honestly
+        if (!"AI_UNCONFIGURED".equals(attempt.failureCode())) {
+            String detail = attempt.failureDetail() != null && !attempt.failureDetail().isBlank()
+                    ? attempt.failureDetail()
+                    : "AI flashcard generation failed. Please retry.";
+            return new FlashcardGenerationResult(List.of(), "AI_ERROR", attempt.failureCode(), detail);
+        }
+
+        // When no AI credentials are configured, return clearly labelled starter templates (never masqueraded as AI)
+        List<GeneratedFlashcard> templates = List.of(
                 new GeneratedFlashcard(
                         "What core problem does " + topicTitle + " solve, and when should you apply it?",
                         "State the main goal, inputs/preconditions, and expected outcome for " + topicTitle + ".",
@@ -182,6 +288,12 @@ public class ContentGeneratorAi {
                         "Verify boundary inputs, assumptions, and prerequisite rules before finalizing an answer on " + topicTitle + ".",
                         3
                 )
+        );
+        return new FlashcardGenerationResult(
+                templates,
+                "TEMPLATE",
+                "AI_UNCONFIGURED",
+                "GEMINI_API_KEY is not configured on the backend — starter study templates were created instead of AI-generated note cards."
         );
     }
 

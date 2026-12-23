@@ -114,8 +114,8 @@ interface TutorMessage {
             </div>
           }
 
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <sb-study-card title="Session Setup" subtitle="Subject, mode & history">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <sb-study-card class="lg:col-span-3" variant="soft" title="Session Setup" subtitle="Subject, mode & history">
               <div class="space-y-3.5">
                 <div>
                   <label for="tutor-subj" class="block text-xs font-medium mb-1">Subject</label>
@@ -161,53 +161,58 @@ interface TutorMessage {
                 </sb-primary-button>
 
                 @if (conversations().length > 0) {
-                  <div class="pt-3 border-t space-y-1.5" style="border-color: var(--sb-border);">
-                    <p class="sb-label m-0">Recent Chats</p>
-                    @for (c of conversations(); track c.id) {
-                      <button
-                        type="button"
-                        class="w-full text-left px-3 py-2 rounded-lg border text-xs cursor-pointer truncate transition-colors"
-                        [style.background-color]="activeConv()?.id === c.id ? 'var(--sb-lavender)' : 'var(--sb-background)'"
-                        [style.border-color]="activeConv()?.id === c.id ? 'var(--sb-primary)' : 'var(--sb-border)'"
-                        (click)="selectConversation(c)"
-                      >
-                        {{ c.title }} · {{ c.mode === 'SOCRATIC' ? 'Socratic' : 'Explain' }}
-                      </button>
-                    }
+                  <div class="pt-4 border-t space-y-1" style="border-color: var(--sb-border);">
+                    <p class="sb-label text-xs mb-2">Recent Chats</p>
+                    <div class="space-y-1 max-h-72 overflow-y-auto sb-slim-scroll pr-0.5">
+                      @for (c of conversations(); track c.id) {
+                        <button
+                          type="button"
+                          class="w-full text-left px-3 py-2.5 rounded-xl border text-xs cursor-pointer truncate transition-colors"
+                          [style.background-color]="activeConv()?.id === c.id ? 'var(--sb-lavender)' : 'transparent'"
+                          [style.border-color]="activeConv()?.id === c.id ? 'var(--sb-info-border)' : 'transparent'"
+                          [style.color]="activeConv()?.id === c.id ? 'var(--sb-primary-hover)' : 'var(--sb-muted)'"
+                          [style.font-weight]="activeConv()?.id === c.id ? '600' : '500'"
+                          (click)="selectConversation(c)"
+                        >
+                          {{ c.title }} · {{ c.mode === 'SOCRATIC' ? 'Socratic' : 'Explain' }}
+                        </button>
+                      }
+                    </div>
                   </div>
                 }
               </div>
             </sb-study-card>
 
             <sb-study-card
-              class="lg:col-span-2"
+              class="lg:col-span-9"
               [title]="activeConv()?.title || 'Ask a Question'"
               [subtitle]="mode() === 'SOCRATIC' ? 'Socratic Mode · Guided questioning' : 'Explain Mode · Detailed grounded walkthrough'"
             >
-              <div class="space-y-4">
-                <div class="max-h-[480px] overflow-y-auto sb-slim-scroll space-y-3.5 pr-1">
+              <div class="space-y-5">
+                <div class="max-h-[68vh] overflow-y-auto sb-slim-scroll space-y-5 pr-2">
                   @if (messages().length === 0) {
-                    <div class="rounded-xl border p-4 text-sm space-y-2" style="background-color: var(--sb-background); border-color: var(--sb-border);">
-                      <p class="m-0 font-medium">Start studying with Manii</p>
-                      <p class="m-0 text-xs leading-relaxed" style="color: var(--sb-muted);">
+                    <div class="rounded-2xl border p-6 text-sm space-y-2" style="background-color: var(--sb-background); border-color: var(--sb-border);">
+                      <p class="font-semibold text-[0.95rem]">Start studying with Manii</p>
+                      <p class="text-sm leading-relaxed" style="color: var(--sb-muted);">
                         Ask about any concept from your uploaded syllabus or lecture PDFs. Toggle "Include Mermaid diagram" below when a flowchart or sequence diagram would clarify the steps.
                       </p>
                     </div>
                   } @else {
                     @for (m of messages(); track m.id) {
                       <div
-                        class="p-4 rounded-xl border text-sm space-y-3"
-                        [style.background-color]="m.sender === 'STUDENT' ? 'var(--sb-background)' : 'var(--sb-surface)'"
-                        [style.border-color]="m.aiSource === 'UNAVAILABLE' ? 'var(--sb-warning-border)' : 'var(--sb-border)'"
+                        class="rounded-2xl text-sm space-y-4"
+                        [class]="m.sender === 'STUDENT' ? 'p-4 sm:p-5 border' : 'p-5 sm:p-6 border-l-[3px]'"
+                        [style.background-color]="m.sender === 'STUDENT' ? 'var(--sb-surface-muted)' : 'var(--sb-background)'"
+                        [style.border-color]="m.sender === 'STUDENT' ? 'var(--sb-border)' : (m.aiSource === 'UNAVAILABLE' ? 'var(--sb-warning-border)' : 'var(--sb-primary)')"
                       >
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="text-xs font-semibold" style="color: var(--sb-primary);">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b" style="border-color: rgba(234, 228, 236, 0.7);">
+                          <span class="text-xs font-semibold tracking-[0.01em]" style="color: var(--sb-primary-hover);">
                             {{ m.sender === 'STUDENT' ? 'You' : 'Manii · Study Tutor' }}
                           </span>
                           @if (m.sender === 'TUTOR' && m.citations.length > 0) {
                             <span
-                              class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                              style="background-color: var(--sb-mint); color: var(--sb-success-text);"
+                              class="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+                              style="background-color: var(--sb-sage-soft); color: var(--sb-sage);"
                             >
                               Grounded in your notes
                             </span>
@@ -215,29 +220,36 @@ interface TutorMessage {
                         </div>
 
                         @if (m.sender === 'STUDENT') {
-                          <p class="m-0 whitespace-pre-line leading-relaxed">{{ m.content }}</p>
+                          <p class="whitespace-pre-line text-[0.95rem] leading-relaxed font-medium">{{ m.content }}</p>
                         } @else {
                           <sb-markdown-view [content]="m.content" />
                         }
 
                         @if (m.mermaidSyntax) {
-                          <div class="pt-2">
+                          <div class="pt-3">
                             <sb-mermaid-viewer [syntax]="m.mermaidSyntax" />
                           </div>
                         }
 
                         @if (m.citations.length > 0) {
-                          <div class="pt-2.5 border-t space-y-1.5" style="border-color: var(--sb-border);">
-                            <p class="sb-label m-0 text-xs font-medium">Grounded Sources</p>
-                            <div class="flex flex-wrap gap-1.5">
+                          <div class="pt-4 border-t space-y-2.5" style="border-color: var(--sb-border);">
+                            <p class="sb-label text-xs font-semibold">Grounded Sources</p>
+                            <div class="flex flex-wrap gap-2">
                               @for (cit of m.citations; track $index) {
-                                <span
-                                  class="px-2.5 py-1 rounded-full text-xs border"
-                                  style="background-color: var(--sb-lavender); border-color: var(--sb-border); color: var(--sb-primary-hover);"
-                                  [title]="cit.excerpt"
-                                >
-                                  {{ cit.filename }} · p. {{ cit.pageNumber }}
-                                </span>
+                                <details class="group">
+                                  <summary
+                                    class="list-none cursor-pointer px-3 py-1.5 rounded-full text-xs border select-none hover:bg-white transition-colors"
+                                    style="background-color: var(--sb-lavender); border-color: var(--sb-info-border); color: var(--sb-primary-hover);"
+                                  >
+                                    {{ cit.filename }} · p. {{ cit.pageNumber }}
+                                  </summary>
+                                  <p
+                                    class="mt-2 mb-1 max-w-xl rounded-xl border p-3 text-xs leading-relaxed"
+                                    style="background-color: var(--sb-surface); border-color: var(--sb-border); color: var(--sb-muted);"
+                                  >
+                                    "{{ cit.excerpt }}"
+                                  </p>
+                                </details>
                               }
                             </div>
                           </div>
@@ -324,7 +336,7 @@ export class AiTutorComponent implements OnInit {
 
   protected selectedSubjectId = '';
   protected questionText = '';
-  protected includeDiagram = false;
+  protected includeDiagram = true;
 
   async ngOnInit(): Promise<void> {
     try {

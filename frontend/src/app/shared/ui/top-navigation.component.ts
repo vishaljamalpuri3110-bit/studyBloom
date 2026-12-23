@@ -9,7 +9,7 @@ import { LucideAngularModule, Menu, Flame, Sparkles, LogOut } from 'lucide-angul
   template: `
     <header
       class="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 h-16 border-b"
-      style="background-color: rgba(255, 248, 240, 0.92); backdrop-filter: blur(8px); border-color: var(--sb-border);"
+      style="background-color: rgba(250, 248, 245, 0.88); backdrop-filter: blur(10px); border-color: var(--sb-border);"
     >
       <div class="flex items-center gap-3 min-w-0">
         <button
@@ -35,28 +35,28 @@ import { LucideAngularModule, Menu, Flame, Sparkles, LogOut } from 'lucide-angul
         </div>
       </div>
 
-      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         <div
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border"
+          class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-xs font-medium border"
           style="background-color: var(--sb-surface); border-color: var(--sb-border); color: var(--sb-text);"
           title="Current study streak"
         >
-          <lucide-icon [img]="FlameIcon" class="w-3.5 h-3.5" style="color: var(--sb-coral);" aria-hidden="true" />
-          <span>{{ streak() }}d streak</span>
+          <lucide-icon [img]="FlameIcon" class="w-3.5 h-3.5 shrink-0" style="color: var(--sb-coral);" aria-hidden="true" />
+          <span>{{ streak() }}<span class="hidden sm:inline">d streak</span><span class="sm:hidden">d</span></span>
         </div>
 
         <div
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border"
+          class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-xs font-medium border"
           style="background-color: var(--sb-surface); border-color: var(--sb-border); color: var(--sb-text);"
           title="Total XP earned"
         >
-          <lucide-icon [img]="SparklesIcon" class="w-3.5 h-3.5" style="color: var(--sb-primary);" aria-hidden="true" />
-          <span>{{ xp() }} XP</span>
+          <lucide-icon [img]="SparklesIcon" class="w-3.5 h-3.5 shrink-0" style="color: var(--sb-primary);" aria-hidden="true" />
+          <span>{{ xp() }}<span class="hidden sm:inline"> XP</span></span>
         </div>
 
         <a
           routerLink="/profile"
-          class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border no-underline transition-colors"
+          class="inline-flex items-center gap-2 p-1 md:pr-3 rounded-full border no-underline transition-colors"
           style="background-color: var(--sb-surface); border-color: var(--sb-border); color: var(--sb-text);"
           aria-label="Open student profile"
         >

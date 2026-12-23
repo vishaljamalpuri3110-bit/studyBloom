@@ -86,9 +86,14 @@ public class LearningAndFlashcardController {
         return learningService.listFlashcards(currentStudentService.requireUserId(), subjectId, topicId);
     }
 
+    @GetMapping("/api/flashcards/status")
+    public LearningService.FlashcardStatusDto flashcardStatus(@RequestParam UUID subjectId) {
+        return learningService.getSubjectFlashcardStatus(currentStudentService.requireUserId(), subjectId);
+    }
+
     @GetMapping("/api/flashcards/due")
-    public List<LearningService.FlashcardDto> dueFlashcards() {
-        return learningService.listDueFlashcards(currentStudentService.requireUserId());
+    public List<LearningService.FlashcardDto> dueFlashcards(@RequestParam(required = false) UUID subjectId) {
+        return learningService.listDueFlashcards(currentStudentService.requireUserId(), subjectId);
     }
 
     @PostMapping("/api/flashcards")
@@ -112,10 +117,22 @@ public class LearningAndFlashcardController {
         return learningService.generateFlashcardsForTopic(currentStudentService.requireUserId(), topicId);
     }
 
+    @PostMapping("/api/flashcards/generate/{topicId}/meta")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LearningService.FlashcardGenerationResponse generateForTopicWithMeta(@PathVariable UUID topicId) {
+        return learningService.generateFlashcardsForTopicWithMeta(currentStudentService.requireUserId(), topicId);
+    }
+
     @PostMapping("/api/flashcards/generate-subject/{subjectId}")
     @ResponseStatus(HttpStatus.CREATED)
     public List<LearningService.FlashcardDto> generateForSubject(@PathVariable UUID subjectId) {
         return learningService.generateFlashcardsForSubject(currentStudentService.requireUserId(), subjectId);
+    }
+
+    @PostMapping("/api/flashcards/generate-subject/{subjectId}/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LearningService.FlashcardGenerationResponse generateForSubjectBatch(@PathVariable UUID subjectId) {
+        return learningService.generateFlashcardsForSubjectBatch(currentStudentService.requireUserId(), subjectId);
     }
 
     @PostMapping("/api/flashcards/{flashcardId}/review")
@@ -124,6 +141,22 @@ public class LearningAndFlashcardController {
             @Valid @RequestBody ReviewFlashcardRequest req
     ) {
         return learningService.reviewFlashcard(currentStudentService.requireUserId(), flashcardId, req.rating());
+    }
+
+    public record UpdateFlashcardRequest(
+            @NotBlank @Size(max = 2000) String frontText,
+            @NotBlank @Size(max = 4000) String backText,
+            Integer difficulty
+    ) {}
+
+    @PutMapping("/api/flashcards/{flashcardId}")
+    public LearningService.FlashcardDto updateFlashcard(
+            @PathVariable UUID flashcardId,
+            @Valid @RequestBody UpdateFlashcardRequest req
+    ) {
+        return learningService.updateFlashcard(
+                currentStudentService.requireUserId(), flashcardId, req.frontText(), req.backText(), req.difficulty()
+        );
     }
 
     @DeleteMapping("/api/flashcards/{flashcardId}")

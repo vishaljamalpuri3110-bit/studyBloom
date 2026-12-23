@@ -7,7 +7,6 @@ import {
   Layers,
   FileSearch,
   GraduationCap,
-  Code2,
   ArrowRight,
   Clock,
   Flame,
@@ -72,8 +71,7 @@ import { DashboardDataService } from './dashboard.data';
         <div class="space-y-8">
           <!-- Unified Welcome Hero -->
           <section
-            class="rounded-2xl border p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
-            style="background-color: var(--sb-surface); border-color: var(--sb-border); box-shadow: var(--sb-shadow-sm);"
+            class="sb-surface-wash p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
             aria-label="Welcome guide"
           >
             <div class="flex-1 min-w-0 max-w-xl">
@@ -152,13 +150,13 @@ import { DashboardDataService } from './dashboard.data';
               @for (tool of quickTools; track tool.route) {
                 <button
                   type="button"
-                  class="flex items-center gap-3 p-4 rounded-xl border text-left cursor-pointer transition-colors hover:border-[#DCD2E6]"
+                  class="sb-card-interactive flex items-center gap-3 p-4 rounded-2xl border text-left cursor-pointer"
                   style="background-color: var(--sb-surface); border-color: var(--sb-border); color: var(--sb-text); box-shadow: var(--sb-shadow-sm);"
                   (click)="go(tool.route)"
                 >
                   <span
-                    class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                    style="background-color: var(--sb-background); color: var(--sb-primary); border: 1px solid var(--sb-border);"
+                    class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                    style="background-color: var(--sb-surface-muted); color: var(--sb-primary);"
                   >
                     <lucide-icon [img]="tool.icon" class="w-4 h-4" aria-hidden="true" />
                   </span>
@@ -176,14 +174,13 @@ import { DashboardDataService } from './dashboard.data';
           <!-- Populated Welcome Hero & Upcoming Exam -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <section
-              class="lg:col-span-2 rounded-2xl border p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5"
-              style="background-color: var(--sb-surface); border-color: var(--sb-border); box-shadow: var(--sb-shadow-sm);"
+              class="lg:col-span-2 sb-surface-wash p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5"
             >
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-medium m-0 mb-1.5" style="color: var(--sb-primary);">
                   Anni · Daily Check-in
                 </p>
-                <p class="text-sm m-0 mb-4 leading-relaxed" style="color: var(--sb-text);">
+                <p class="text-[0.95rem] m-0 mb-4 leading-relaxed" style="color: var(--sb-text);">
                   {{ welcomeMessage() }}
                 </p>
                 @if (summary()?.continueLearning; as topic) {
@@ -192,10 +189,10 @@ import { DashboardDataService } from './dashboard.data';
                     <lucide-icon [img]="ArrowIcon" class="w-3.5 h-3.5" aria-hidden="true" />
                   </sb-primary-button>
                 } @else {
-                  <sb-secondary-button size="sm" tone="neutral" (clicked)="go('/study-planner')">
+                  <sb-primary-button size="sm" (clicked)="go('/study-planner')">
                     <span>Open Study Planner</span>
                     <lucide-icon [img]="ArrowIcon" class="w-3.5 h-3.5" aria-hidden="true" />
-                  </sb-secondary-button>
+                  </sb-primary-button>
                 }
               </div>
 
@@ -209,7 +206,7 @@ import { DashboardDataService } from './dashboard.data';
               }
             </section>
 
-            <sb-study-card title="Upcoming Exam" subtitle="Countdown & focus">
+            <sb-study-card title="Upcoming Exam" subtitle="Countdown & focus" accent="coral">
               @if (nextExam(); as exam) {
                 <div class="flex items-center justify-between gap-3">
                   <div class="min-w-0">
@@ -227,7 +224,7 @@ import { DashboardDataService } from './dashboard.data';
                 @if (exam.isWarRoomActive) {
                   <div class="mt-4">
                     <sb-primary-button size="sm" [fullWidth]="true" (clicked)="go('/war-room')">
-                      Enter War-Room (&lt;24h)
+                      Open Exam War-Room
                     </sb-primary-button>
                   </div>
                 }
@@ -242,13 +239,13 @@ import { DashboardDataService } from './dashboard.data';
 
           <!-- Today's Study Plan & Revision Centre -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <sb-study-card title="Today's Study Plan" subtitle="Prioritized daily sessions" class="lg:col-span-2">
+            <sb-study-card title="Today's Learning" subtitle="Planned study sessions" class="lg:col-span-2">
               @if (todaysPlan().length === 0) {
                 <p class="text-sm m-0 mb-4" style="color: var(--sb-muted);">
-                  No sessions scheduled for today yet. Generate a daily plan from your syllabus topics.
+                  Your day is open! Create a study plan to get started.
                 </p>
                 <sb-secondary-button size="sm" tone="neutral" (clicked)="go('/study-planner')">
-                  Open Study Planner
+                  Create Study Plan
                 </sb-secondary-button>
               } @else {
                 <ul class="list-none m-0 p-0 divide-y" style="border-color: var(--sb-border);">
@@ -273,37 +270,81 @@ import { DashboardDataService } from './dashboard.data';
               }
             </sb-study-card>
 
-            <sb-study-card title="Revision Centre" subtitle="Spaced repetition queue">
+            <sb-study-card title="Revision Centre" subtitle="Flashcards waiting for you" accent="sage">
               <div class="flex flex-col justify-between gap-4">
                 <div>
-                  <p class="m-0 text-2xl font-semibold" style="color: var(--sb-text);">
+                  <p class="m-0 text-3xl font-semibold tracking-tight" style="color: var(--sb-text);">
                     {{ summary()?.dueFlashcardsCount ?? 0 }}
                   </p>
-                  <p class="sb-label m-0 mt-1">Flashcards due for review</p>
+                  <p class="sb-label m-0 mt-1">Cards ready to review</p>
                 </div>
-                <sb-secondary-button size="sm" tone="neutral" (clicked)="go('/flashcards')">
+                <sb-secondary-button size="sm" tone="lavender" (clicked)="go('/flashcards')">
                   Review Flashcards
                 </sb-secondary-button>
               </div>
             </sb-study-card>
           </div>
 
-          <!-- Subject Progress -->
-          <section aria-labelledby="sb-subject-progress-heading">
-            <h2 id="sb-subject-progress-heading" class="sb-section-title mb-4">Subject Progress</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <!-- Subject Progress (Open Section) -->
+          <section aria-labelledby="sb-subject-progress-heading" class="pt-4 border-t" style="border-color: var(--sb-border);">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h2 id="sb-subject-progress-heading" class="sb-section-title m-0">Active Subjects</h2>
+              <button
+                type="button"
+                class="text-xs font-semibold border-0 bg-transparent cursor-pointer hover:underline"
+                style="color: var(--sb-primary);"
+                (click)="go('/subjects')"
+              >
+                View all →
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               @for (subj of subjects(); track subj.subjectId) {
-                <sb-study-card [title]="subj.name" [subtitle]="subj.topicsCompleted + ' / ' + subj.totalTopics + ' topics completed'" [interactive]="true">
+                <sb-study-card [title]="subj.name" [subtitle]="subj.topicsCompleted + ' / ' + subj.totalTopics + ' topics done'" [interactive]="true">
                   <div class="flex items-center justify-between gap-4">
-                    <sb-progress-ring [value]="subj.readinessScore" label="Readiness" />
+                    <sb-progress-ring [value]="subj.readinessScore" label="Prepared" />
                     <sb-secondary-button size="sm" tone="neutral" (clicked)="go('/subjects/' + subj.subjectId)">
-                      Open Subject
+                      Continue
                     </sb-secondary-button>
                   </div>
                 </sb-study-card>
               }
             </div>
           </section>
+
+          @if (weakTopics().length > 0) {
+            <section aria-labelledby="sb-weak-topics-heading" class="pt-4 border-t" style="border-color: var(--sb-border);">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 id="sb-weak-topics-heading" class="sb-section-title m-0">Areas to Revise</h2>
+                <button
+                  type="button"
+                  class="text-xs font-semibold border-0 bg-transparent cursor-pointer hover:underline"
+                  style="color: var(--sb-primary);"
+                  (click)="go('/war-room')"
+                >
+                  Open Exam War-Room →
+                </button>
+              </div>
+              <ul class="list-none m-0 p-0 divide-y" style="border-color: var(--sb-border);">
+                @for (wt of weakTopics(); track wt.topicId) {
+                  <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="m-0 text-sm font-semibold">{{ wt.title }}</p>
+                      <p class="sb-label m-0 text-xs">{{ wt.unitLabel }} · {{ wt.estimatedMinutes }}m · Mastery {{ wt.masteryScore }}%</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <sb-secondary-button size="sm" tone="lavender" (clicked)="go('/practice/' + wt.topicId)">
+                        Quick Practice
+                      </sb-secondary-button>
+                      <sb-secondary-button size="sm" tone="neutral" (clicked)="go('/learn/' + wt.topicId)">
+                        Study
+                      </sb-secondary-button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
 
           @if (topics().length > 0) {
             <section aria-labelledby="sb-topic-mastery-heading">
@@ -372,7 +413,7 @@ export class DashboardComponent implements OnInit {
       description: 'Study structured concepts, review SM-2 flashcards, and ask grounded questions with page citations.',
       cta: 'Open AI Tutor',
       route: '/ai-tutor',
-      dotColor: '#4BA376',
+      dotColor: 'var(--sb-sage)',
     },
     {
       stepLabel: 'Step 3',
@@ -385,16 +426,19 @@ export class DashboardComponent implements OnInit {
   ];
 
   protected readonly quickTools = [
-    { label: 'Flashcards', hint: 'SM-2 spaced review', route: '/flashcards', icon: Layers },
+    { label: 'Flashcards', hint: 'Spaced review', route: '/flashcards', icon: Layers },
     { label: 'PYQ Analyzer', hint: 'Past paper trends', route: '/pyq-analyzer', icon: FileSearch },
-    { label: 'AI Examiner', hint: 'Rubric feedback', route: '/ai-examiner', icon: GraduationCap },
-    { label: 'Coder Arena', hint: 'Practice coding', route: '/coder-arena', icon: Code2 },
+    { label: 'AI Examiner', hint: 'Answer feedback', route: '/ai-examiner', icon: GraduationCap },
+    { label: 'Exam War-Room', hint: 'Last-minute focus', route: '/war-room', icon: Flame },
   ];
 
   protected readonly user = this.data.user;
   protected readonly summary = this.data.summary;
   protected readonly subjects = computed(() => this.summary()?.subjects ?? []);
   protected readonly topics = computed(() => this.summary()?.topics ?? []);
+  protected readonly weakTopics = computed(() =>
+    this.topics().filter((t) => !t.locked && t.masteryScore < 60).slice(0, 4)
+  );
   protected readonly todaysPlan = computed(() => this.summary()?.todaysPlan ?? []);
   protected readonly recentActivity = computed(() => this.summary()?.recentActivity ?? []);
   protected readonly hasSubjects = computed(() => this.subjects().length > 0);

@@ -476,11 +476,12 @@ Refer to the actual backend controllers and API documentation for the complete e
 
 StudyBloom's core learning, AI assistance, assessment, and examination preparation modules are implemented and functional.
 
-The following module is currently under development:
+- **Coder Arena:** Removed from this branch (backend package, JDoodle integration, frontend view, routes, and `monaco-editor` dependency).
 
-- **Coder Arena:** Development of the coding practice environment and remote code execution integration.
+## Database Migrations & Configuration Notes
 
-The remaining platform features are available as part of the current application.
+- Copy `.env.example` to `.env` and configure `SPRING_DATASOURCE_*`, `GOOGLE_CLIENT_*`, and `GEMINI_API_KEY` (`APP_AI_GEMINI_MODEL=gemini-3.8-flash` by default; optional `OCR_SERVICE_URL` and SMTP settings).
+- Flyway runs `V1`–`V9` (`V2` and `V4` are PostgreSQL/pgvector-only). **Important:** `V9__remove_coder_arena.sql` drops `coding_submissions` and `coding_challenges` permanently—back up any rows before applying it to a persistent database, and verify `flyway_schema_history` before removing `ignore-migration-patterns: "versioned:missing"` from `backend/src/main/resources/application.yml`.
 
 ## Limitations
 
@@ -490,7 +491,6 @@ The remaining platform features are available as part of the current application
 - AI-generated syllabus structures and questions should be reviewed for academic accuracy.
 - Semantic retrieval depends on document extraction, chunking, embedding quality, and retrieval relevance.
 - Mastery and examination readiness indicators are estimates of learning progress, not guarantees of examination performance.
-- Coder Arena's remote code execution functionality is still under development.
 
 ## Screenshots
 

@@ -19,11 +19,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: APP_AI_GEMINI_MODEL
-        value: gemini-2.5-flash
-      - key: JDOODLE_CLIENT_ID
-        sync: false
-      - key: JDOODLE_CLIENT_SECRET
-        sync: false
+        value: gemini-3.8-flash
       - key: APP_COOKIE_SECURE
         value: "true"
       - key: APP_COOKIE_SAME_SITE

@@ -100,7 +100,7 @@ import { LearningApiService, LessonResponse } from './learning-api.service';
                 <sb-markdown-view [content]="l.conceptExplanation" />
               </sb-study-card>
 
-              <sb-study-card title="Step-by-Step Breakdown" subtitle="Structured learning path">
+              <sb-study-card variant="soft" title="Step-by-Step Breakdown" subtitle="Structured learning path">
                 <ol class="m-0 pl-5 space-y-2.5 text-sm">
                   @for (step of l.steps; track $index) {
                     <li class="leading-relaxed">{{ step }}</li>

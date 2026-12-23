@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LucideAngularModule, FileUp, Sparkles, CheckCircle2, Trash2, BookOpen } from 'lucide-angular';
@@ -26,6 +26,14 @@ import {
   UploadedDocumentSummary,
 } from './curriculum.service';
 
+interface DocumentDetailPreview {
+  id: string;
+  filename: string;
+  docType: string;
+  pageCount: number;
+  pages: Array<{ pageNumber: number; text: string }>;
+}
+
 type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERATING' | 'READY' | 'FAILED';
 
 @Component({
@@ -45,7 +53,7 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
   ],
   template: `
     <sb-app-shell
-      pageTitle="Syllabus & PDFs"
+      pageTitle="Syllabus & Notes"
       [displayName]="auth.user()?.displayName || 'Student'"
       [examGoal]="auth.user()?.examGoal || ''"
       [xp]="auth.user()?.xp ?? 0"
@@ -53,8 +61,8 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
       (logoutRequested)="auth.logout()"
     >
       <sb-page-header
-        title="Syllabus & PDFs"
-        subtitle="Upload your syllabus or lecture notes, review detected units and topics, approve your curriculum, and generate study material."
+        title="Syllabus & Notes"
+        subtitle="Upload your syllabus or lecture notes, review extracted topics, and approve your curriculum."
       >
         <div actions>
           <sb-secondary-button size="sm" tone="neutral" (clicked)="go('/subjects')">
@@ -143,7 +151,7 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
             </div>
           }
 
-          <sb-study-card title="Upload Course Document" subtitle="Page-aware PDF extraction with Apache PDFBox">
+          <sb-study-card variant="soft" title="Upload Course Document" subtitle="Page-aware PDF extraction with Apache PDFBox">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
               <div>
                 <label for="syl-subject" class="block text-sm font-medium mb-1.5">Subject</label>
@@ -198,7 +206,7 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
             </div>
           </sb-study-card>
 
-          <sb-study-card title="Uploaded Documents" subtitle="Indexed per page for syllabus parsing, flashcards, and grounded AI Tutor">
+          <sb-study-card variant="flat" title="Uploaded Documents" subtitle="Indexed per page for syllabus parsing, flashcards, and grounded AI Tutor">
             @if (documents().length === 0) {
               <p class="text-sm m-0" style="color: var(--sb-muted);">
                 No documents uploaded for this subject yet.
@@ -213,7 +221,14 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
                         {{ doc.docType }} · {{ doc.pageCount }} pages · Ready
                       </p>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                      <sb-secondary-button
+                        size="sm"
+                        tone="neutral"
+                        (clicked)="openDocumentPreview(doc.id)"
+                      >
+                        Preview Pages
+                      </sb-secondary-button>
                       @if (doc.docType === 'SYLLABUS') {
                         <sb-secondary-button
                           size="sm"
@@ -243,6 +258,7 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
 
           @if (activeDraft(); as draft) {
             <sb-study-card
+              variant="flat"
               title="Syllabus Draft Editor"
               [subtitle]="draft.status === 'APPROVED' ? 'Approved curriculum — you can still refine topics or generate materials below' : 'Review & edit units/topics, then click Approve Curriculum'"
             >
@@ -255,47 +271,145 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
                 </div>
               }
 
+              @if (duplicateTopicTitles().size > 0) {
+                <div
+                  class="mb-4 rounded-xl border px-3.5 py-2.5 text-xs"
+                  style="background-color: var(--sb-error-bg); border-color: var(--sb-error-border); color: var(--sb-error-text);"
+                  role="alert"
+                >
+                  Duplicate topic title(s) detected ({{ duplicateTopicTitles().size }}). Rename or remove duplicates before approving to keep mastery and flashcards clean.
+                </div>
+              }
+
               <div class="space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span
+                      class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border"
+                      [style.background-color]="draft.status === 'APPROVED' ? 'var(--sb-mint)' : 'var(--sb-warning-bg)'"
+                      [style.border-color]="draft.status === 'APPROVED' ? 'var(--sb-success-border)' : 'var(--sb-warning-border)'"
+                      [style.color]="draft.status === 'APPROVED' ? 'var(--sb-success-text)' : 'var(--sb-warning-text)'"
+                    >
+                      Status: {{ draft.status }}
+                    </span>
+                    <span
+                      class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium border"
+                      [style.background-color]="draft.aiSource === 'HEURISTIC_FALLBACK' ? 'var(--sb-warning-bg)' : 'var(--sb-lavender)'"
+                      [style.border-color]="draft.aiSource === 'HEURISTIC_FALLBACK' ? 'var(--sb-warning-border)' : 'var(--sb-border)'"
+                      [style.color]="draft.aiSource === 'HEURISTIC_FALLBACK' ? 'var(--sb-warning-text)' : 'var(--sb-primary-hover)'"
+                    >
+                      {{ draft.aiSource === 'HEURISTIC_FALLBACK' ? 'Confidence: Needs Review (Heuristic)' : 'Confidence: AI Extracted' }}
+                    </span>
+                  </div>
+                  <sb-secondary-button size="sm" tone="neutral" (clicked)="addUnit()">
+                    + Add Unit
+                  </sb-secondary-button>
+                </div>
+
                 @for (unit of draftUnits(); track $index; let uIdx = $index) {
                   <div class="rounded-xl border p-4 space-y-3" style="border-color: var(--sb-border); background-color: var(--sb-background);">
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
                       <input
                         type="text"
-                        class="sb-input font-semibold"
+                        class="sb-input font-semibold flex-1 min-w-[200px]"
                         [(ngModel)]="unit.title"
                         [attr.aria-label]="'Unit ' + (uIdx + 1) + ' title'"
+                        placeholder="Unit title"
                       />
+                      <button
+                        type="button"
+                        class="px-2.5 py-2 rounded-lg border text-xs cursor-pointer disabled:opacity-40"
+                        style="background-color: var(--sb-surface); border-color: var(--sb-border);"
+                        [disabled]="uIdx === 0"
+                        aria-label="Move unit up"
+                        (click)="moveUnit(uIdx, -1)"
+                      >↑</button>
+                      <button
+                        type="button"
+                        class="px-2.5 py-2 rounded-lg border text-xs cursor-pointer disabled:opacity-40"
+                        style="background-color: var(--sb-surface); border-color: var(--sb-border);"
+                        [disabled]="uIdx === draftUnits().length - 1"
+                        aria-label="Move unit down"
+                        (click)="moveUnit(uIdx, 1)"
+                      >↓</button>
+                      <button
+                        type="button"
+                        class="px-2.5 py-2 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-40"
+                        style="border-color: var(--sb-border); background-color: var(--sb-surface); color: var(--sb-error-text);"
+                        [disabled]="draftUnits().length <= 1"
+                        (click)="removeUnit(uIdx)"
+                      >Remove Unit</button>
                     </div>
 
                     <div class="space-y-2.5">
                       @for (topic of unit.topics; track $index; let tIdx = $index) {
-                        <div class="grid grid-cols-1 sm:grid-cols-6 gap-2 items-center p-2.5 rounded-lg border" style="background-color: var(--sb-surface); border-color: var(--sb-border);">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-lg border" style="background-color: var(--sb-surface); border-color: var(--sb-border);">
                           <input
                             type="text"
-                            class="sm:col-span-4 px-2.5 py-1.5 rounded-lg border text-sm"
+                            class="sm:col-span-5 px-2.5 py-1.5 rounded-lg border text-sm"
                             style="border-color: var(--sb-border);"
                             [(ngModel)]="topic.title"
                             [attr.aria-label]="'Topic title ' + (tIdx + 1)"
+                            placeholder="Topic title"
                           />
+                          <select
+                            class="sm:col-span-2 px-2 py-1.5 rounded-lg border text-xs"
+                            style="border-color: var(--sb-border); background-color: var(--sb-surface);"
+                            [(ngModel)]="topic.difficultyLevel"
+                            aria-label="Topic difficulty"
+                          >
+                            <option [ngValue]="1">Easy</option>
+                            <option [ngValue]="2">Medium</option>
+                            <option [ngValue]="3">Hard</option>
+                          </select>
                           <input
                             type="number"
                             min="15"
                             max="240"
-                            class="sm:col-span-1 px-2.5 py-1.5 rounded-lg border text-sm"
+                            class="sm:col-span-2 px-2.5 py-1.5 rounded-lg border text-sm"
                             style="border-color: var(--sb-border);"
                             [(ngModel)]="topic.estimatedMinutes"
                             aria-label="Estimated minutes"
+                            title="Estimated minutes"
                           />
-                          <button
-                            type="button"
-                            class="sm:col-span-1 text-xs font-medium px-2 py-1.5 rounded-lg border cursor-pointer"
-                            style="border-color: var(--sb-border); background-color: var(--sb-surface); color: var(--sb-error-text);"
-                            (click)="removeTopic(uIdx, tIdx)"
-                          >
-                            Remove
-                          </button>
+                          <div class="sm:col-span-3 flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              class="px-2 py-1.5 rounded-lg border text-xs cursor-pointer disabled:opacity-40"
+                              style="border-color: var(--sb-border); background-color: var(--sb-surface);"
+                              [disabled]="tIdx === 0"
+                              aria-label="Move topic up"
+                              (click)="moveTopic(uIdx, tIdx, -1)"
+                            >↑</button>
+                            <button
+                              type="button"
+                              class="px-2 py-1.5 rounded-lg border text-xs cursor-pointer disabled:opacity-40"
+                              style="border-color: var(--sb-border); background-color: var(--sb-surface);"
+                              [disabled]="tIdx === unit.topics.length - 1"
+                              aria-label="Move topic down"
+                              (click)="moveTopic(uIdx, tIdx, 1)"
+                            >↓</button>
+                            <button
+                              type="button"
+                              class="text-xs font-medium px-2 py-1.5 rounded-lg border cursor-pointer disabled:opacity-40"
+                              style="border-color: var(--sb-border); background-color: var(--sb-surface); color: var(--sb-error-text);"
+                              [disabled]="unit.topics.length <= 1"
+                              (click)="removeTopic(uIdx, tIdx)"
+                            >Remove</button>
+                          </div>
                         </div>
                       }
+                    </div>
+
+                    <div class="pt-1">
+                      <button
+                        type="button"
+                        class="text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer hover:bg-[var(--sb-lavender)]/40 transition-colors"
+                        style="background-color: var(--sb-surface); border-color: var(--sb-border); color: var(--sb-primary);"
+                        (click)="addTopic(uIdx)"
+                      >
+                        + Add Topic to {{ unit.title || ('Unit ' + (uIdx + 1)) }}
+                      </button>
                     </div>
                   </div>
                 }
@@ -352,6 +466,37 @@ type PipelineStage = 'IDLE' | 'UPLOADING' | 'EXTRACTING' | 'ANALYZING' | 'GENERA
           }
         </div>
       }
+      @if (documentPreview(); as preview) {
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style="background-color: rgba(57, 51, 68, 0.45);"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Document page preview"
+          (click)="documentPreview.set(null)"
+        >
+          <div
+            class="w-full max-w-2xl max-h-[80vh] rounded-2xl border flex flex-col overflow-hidden shadow-xl"
+            style="background-color: var(--sb-surface); border-color: var(--sb-border);"
+            (click)="$event.stopPropagation()"
+          >
+            <div class="px-5 py-3.5 border-b flex items-center justify-between gap-3" style="border-color: var(--sb-border);">
+              <div class="min-w-0">
+                <p class="m-0 text-sm font-semibold truncate">{{ preview.filename }}</p>
+                <p class="sb-label m-0 text-xs">Page {{ previewPage() }} of {{ preview.pageCount }}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <sb-secondary-button size="sm" tone="neutral" [disabled]="previewPage() <= 1" (clicked)="changePreviewPage(-1)">Prev</sb-secondary-button>
+                <sb-secondary-button size="sm" tone="neutral" [disabled]="previewPage() >= preview.pageCount" (clicked)="changePreviewPage(1)">Next</sb-secondary-button>
+                <sb-secondary-button size="sm" tone="neutral" (clicked)="documentPreview.set(null)">Close</sb-secondary-button>
+              </div>
+            </div>
+            <div class="p-5 overflow-y-auto text-sm whitespace-pre-wrap leading-relaxed" style="color: var(--sb-text);">
+              {{ activePreviewText() }}
+            </div>
+          </div>
+        </div>
+      }
     </sb-app-shell>
   `,
 })
@@ -400,6 +545,51 @@ export class SyllabusComponent implements OnInit {
   protected readonly draftUnits = signal<EditableUnitDraft[]>([]);
   protected readonly statusMessage = signal('');
   protected readonly errorMessage = signal('');
+  protected readonly documentPreview = signal<DocumentDetailPreview | null>(null);
+  protected readonly previewPage = signal(1);
+
+  protected readonly activePreviewText = computed(() => {
+    const preview = this.documentPreview();
+    if (!preview) return '';
+    const page = preview.pages.find((p) => p.pageNumber === this.previewPage());
+    return page?.text || 'No extracted text available for this page.';
+  });
+
+  protected duplicateTopicTitles(): Set<string> {
+    const counts = new Map<string, number>();
+    for (const u of this.draftUnits()) {
+      for (const t of u.topics) {
+        const norm = (t.title ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!norm) continue;
+        counts.set(norm, (counts.get(norm) ?? 0) + 1);
+      }
+    }
+    const dups = new Set<string>();
+    for (const [k, v] of counts.entries()) {
+      if (v > 1) dups.add(k);
+    }
+    return dups;
+  }
+
+  async openDocumentPreview(documentId: string): Promise<void> {
+    this.errorMessage.set('');
+    try {
+      const detail = await firstValueFrom(this.http.get<DocumentDetailPreview>(`/api/documents/${documentId}`));
+      this.documentPreview.set(detail);
+      this.previewPage.set(1);
+    } catch (err) {
+      this.errorMessage.set(extractApiErrorMessage(err));
+    }
+  }
+
+  protected changePreviewPage(delta: number): void {
+    const preview = this.documentPreview();
+    if (!preview) return;
+    const next = this.previewPage() + delta;
+    if (next >= 1 && next <= preview.pageCount) {
+      this.previewPage.set(next);
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -516,6 +706,69 @@ export class SyllabusComponent implements OnInit {
     } finally {
       this.decomposing.set(false);
     }
+  }
+
+  protected addUnit(): void {
+    const units = structuredClone(this.draftUnits());
+    const idx = units.length + 1;
+    units.push({
+      title: `Unit ${idx}: New Unit`,
+      description: '',
+      topics: [
+        {
+          title: 'New Topic',
+          moduleName: `Unit ${idx}`,
+          description: '',
+          learningObjectives: [],
+          prerequisiteTitles: [],
+          estimatedMinutes: 35,
+          difficultyLevel: 2,
+        },
+      ],
+    });
+    this.draftUnits.set(units);
+  }
+
+  protected removeUnit(unitIndex: number): void {
+    const units = structuredClone(this.draftUnits());
+    if (units.length > 1) {
+      units.splice(unitIndex, 1);
+      this.draftUnits.set(units);
+    }
+  }
+
+  protected moveUnit(unitIndex: number, delta: number): void {
+    const units = structuredClone(this.draftUnits());
+    const target = unitIndex + delta;
+    if (target < 0 || target >= units.length) return;
+    [units[unitIndex], units[target]] = [units[target], units[unitIndex]];
+    this.draftUnits.set(units);
+  }
+
+  protected addTopic(unitIndex: number): void {
+    const units = structuredClone(this.draftUnits());
+    const unit = units[unitIndex];
+    if (!unit) return;
+    unit.topics.push({
+      title: 'New Topic',
+      moduleName: unit.title,
+      description: '',
+      learningObjectives: [],
+      prerequisiteTitles: [],
+      estimatedMinutes: 35,
+      difficultyLevel: 2,
+    });
+    this.draftUnits.set(units);
+  }
+
+  protected moveTopic(unitIndex: number, topicIndex: number, delta: number): void {
+    const units = structuredClone(this.draftUnits());
+    const topics = units[unitIndex]?.topics;
+    if (!topics) return;
+    const target = topicIndex + delta;
+    if (target < 0 || target >= topics.length) return;
+    [topics[topicIndex], topics[target]] = [topics[target], topics[topicIndex]];
+    this.draftUnits.set(units);
   }
 
   protected removeTopic(unitIndex: number, topicIndex: number): void {

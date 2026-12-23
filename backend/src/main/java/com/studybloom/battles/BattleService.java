@@ -209,6 +209,11 @@ public class BattleService {
             if ("COMPLETED".equals(room.getStatus())) {
                 throw StudyBloomException.badRequest("BATTLE_COMPLETED", "This battle room has already finished.");
             }
+            if (room.getCreatedAt() != null
+                    && Duration.between(room.getCreatedAt(), Instant.now()).toHours() >= 6
+                    && "WAITING".equals(room.getStatus())) {
+                throw StudyBloomException.badRequest("BATTLE_EXPIRED", "This battle room expired after 6 hours. Create a new room to play.");
+            }
             String displayName = profileRepository.findById(userId).map(StudentProfile::getDisplayName).orElse("Student");
             participantRepository.save(new BattleParticipant(room.getId(), userId, displayName));
         }

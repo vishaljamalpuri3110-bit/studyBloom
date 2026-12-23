@@ -22,7 +22,11 @@ import java.util.UUID;
 @RestController
 public class PlannerController {
 
-    public record GeneratePlanRequest(LocalDate examDate) {}
+    public record GeneratePlanRequest(LocalDate examDate, Integer dailyStudyMinutes) {
+        public GeneratePlanRequest(LocalDate examDate) {
+            this(examDate, null);
+        }
+    }
     public record ToggleItemRequest(boolean completed) {}
     public record LogSessionRequest(
             @NotNull UUID subjectId,
@@ -45,7 +49,10 @@ public class PlannerController {
             @RequestBody(required = false) GeneratePlanRequest req
     ) {
         return plannerService.generatePlan(
-                currentStudentService.requireUserId(), subjectId, req != null ? req.examDate() : null
+                currentStudentService.requireUserId(),
+                subjectId,
+                req != null ? req.examDate() : null,
+                req != null ? req.dailyStudyMinutes() : null
         );
     }
 

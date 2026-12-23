@@ -1,36 +1,40 @@
 :root {
-  /* Official StudyBloom Palette */
-  --sb-background: #FFF8F0;
+  /* Official StudyBloom Palette — Calm Modern EdTech */
+  --sb-background: #FAF8F5;
   --sb-surface: #FFFFFF;
-  --sb-lavender: #EDE5F8;
-  --sb-primary: #8065B4;
-  --sb-primary-hover: #6D529E;
-  --sb-coral: #F5A18E;
-  --sb-coral-soft: #FDECE8;
-  --sb-mint: #DDF2E6;
-  --sb-text: #393344;
-  --sb-muted: #6E6676;
-  --sb-muted-subtle: #847C8B;
-  --sb-border: #EEE7EF;
+  --sb-surface-muted: #F4F1F8;
+  --sb-lavender: #EFEAF8;
+  --sb-primary: #6B56A8;
+  --sb-primary-hover: #584492;
+  --sb-coral: #E89684;
+  --sb-coral-soft: #FDF0EC;
+  --sb-mint: #E2F2EA;
+  --sb-sage: #3D8B7B;
+  --sb-sage-soft: #E6F3F0;
+  --sb-text: #2F2A3A;
+  --sb-muted: #655D70;
+  --sb-muted-subtle: #827A8D;
+  --sb-border: #EAE4EC;
+  --sb-border-strong: #D9CFE2;
 
   /* Semantic Status Tokens */
-  --sb-success-bg: #DDF2E6;
-  --sb-success-text: #1B5E3F;
-  --sb-success-border: #9FD9B8;
+  --sb-success-bg: #E3F3EA;
+  --sb-success-text: #1E5A3E;
+  --sb-success-border: #A4D8BC;
 
-  --sb-warning-bg: #FEF3DC;
-  --sb-warning-text: #7A4B00;
-  --sb-warning-border: #F2CE84;
+  --sb-warning-bg: #FDF3DF;
+  --sb-warning-text: #7A4F08;
+  --sb-warning-border: #EDD08B;
 
-  --sb-error-bg: #FCE5E0;
-  --sb-error-text: #8C2B1D;
-  --sb-error-border: #F5A18E;
+  --sb-error-bg: #FCE9E5;
+  --sb-error-text: #8A2F22;
+  --sb-error-border: #EFA898;
 
-  --sb-info-bg: #EDE5F8;
-  --sb-info-text: #4B3577;
-  --sb-info-border: #CBB9EA;
+  --sb-info-bg: #EFEAF8;
+  --sb-info-text: #4A3779;
+  --sb-info-border: #CEC0EB;
 
-  /* Claude-Inspired Clean Sans-Serif Typography */
+  /* Clean Sans-Serif Typography */
   --sb-font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sb-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sb-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -38,82 +42,114 @@
   /* Restrained Editorial Type Scale */
   --sb-text-hero: clamp(2rem, 4vw, 3rem);           /* 32-48px */
   --sb-text-page-title: clamp(1.5rem, 2vw, 1.75rem); /* 24-28px */
-  --sb-text-section-title: clamp(1.125rem, 1.4vw, 1.375rem); /* 18-22px */
-  --sb-text-card-title: 1rem;                        /* 16px */
+  --sb-text-section-title: clamp(1.1rem, 1.35vw, 1.25rem); /* 17.6-20px */
+  --sb-text-card-title: 0.98rem;                     /* ~15.7px */
   --sb-text-body: 0.9375rem;                         /* 15px */
   --sb-text-label: 0.8125rem;                        /* 13px */
   --sb-text-caption: 0.75rem;                        /* 12px */
 
-  /* Radii & Restrained Shadows */
+  /* Radii & Subtle Layered Shadows */
   --sb-radius-sm: 10px;
-  --sb-radius-md: 14px;
-  --sb-radius-lg: 20px;
-  --sb-shadow-sm: 0 1px 2px rgba(57, 51, 68, 0.04);
-  --sb-shadow-md: 0 8px 24px rgba(57, 51, 68, 0.06);
-  --sb-shadow-hover: 0 12px 28px rgba(128, 101, 180, 0.10);
+  --sb-radius-md: 16px;
+  --sb-radius-lg: 22px;
+  --sb-shadow-sm: 0 1px 2px rgba(47, 42, 58, 0.03), 0 1px 1px rgba(47, 42, 58, 0.02);
+  --sb-shadow-md: 0 8px 24px rgba(47, 42, 58, 0.055), 0 2px 6px rgba(47, 42, 58, 0.025);
+  --sb-shadow-hover: 0 14px 32px rgba(107, 86, 168, 0.09);
   --sb-transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--sb-border);
+  }
+
+  html {
+    margin: 0;
+    padding: 0;
+    background-color: var(--sb-background);
+    color: var(--sb-text);
+    font-family: var(--sb-font-sans);
+    font-size: 16px;
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(132, 124, 139, 0.35) transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--sb-background);
+    color: var(--sb-text);
+    font-family: var(--sb-font-sans);
+    font-size: var(--sb-text-body);
+    font-weight: 400;
+    line-height: 1.65;
+    letter-spacing: -0.005em;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Enforce Inter consistently on interactive controls & dynamic content */
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  table,
+  th,
+  td,
+  dialog {
+    font-family: var(--sb-font-sans);
+    color: inherit;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--sb-font-mono);
+  }
+
+  h1, h2, h3, h4, .sb-heading-display {
+    font-family: var(--sb-font-sans);
+    color: var(--sb-text);
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    margin: 0;
+  }
 }
 
-html {
-  margin: 0;
-  padding: 0;
-  background-color: var(--sb-background);
-  color: var(--sb-text);
-  font-family: var(--sb-font-sans);
-  font-size: 16px;
-  scroll-behavior: smooth;
-  overflow-x: clip;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(132, 124, 139, 0.35) transparent;
+/* Tailwind v4 compatibility: replace default currentColor dividers with soft StudyBloom hairlines */
+.divide-y > :not(:last-child),
+.divide-x > :not(:last-child) {
+  border-color: var(--sb-border) !important;
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--sb-background);
-  color: var(--sb-text);
-  font-family: var(--sb-font-sans);
-  font-size: var(--sb-text-body);
-  font-weight: 400;
-  line-height: 1.62;
-  letter-spacing: -0.006em;
-  overflow-x: clip;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+/* Tailwind v4 compatibility: ensure space-y-* vertical rhythm beats legacy m-0 classes on paragraphs */
+.space-y-0\.5 > :not(:last-child) { margin-block-end: 0.125rem; }
+.space-y-1 > :not(:last-child) { margin-block-end: 0.25rem; }
+.space-y-1\.5 > :not(:last-child) { margin-block-end: 0.375rem; }
+.space-y-2 > :not(:last-child) { margin-block-end: 0.5rem; }
+.space-y-2\.5 > :not(:last-child) { margin-block-end: 0.625rem; }
+.space-y-3 > :not(:last-child) { margin-block-end: 0.75rem; }
+.space-y-3\.5 > :not(:last-child) { margin-block-end: 0.875rem; }
+.space-y-4 > :not(:last-child) { margin-block-end: 1rem; }
+.space-y-5 > :not(:last-child) { margin-block-end: 1.25rem; }
+.space-y-6 > :not(:last-child) { margin-block-end: 1.5rem; }
+.space-y-7 > :not(:last-child) { margin-block-end: 1.75rem; }
+.space-y-8 > :not(:last-child) { margin-block-end: 2rem; }
+.space-y-10 > :not(:last-child) { margin-block-end: 2.5rem; }
+.space-y-12 > :not(:last-child) { margin-block-end: 3rem; }
 
-/* Enforce Inter consistently on interactive controls & dynamic content */
-button,
-input,
-select,
-textarea,
-label,
-table,
-th,
-td,
-dialog {
-  font-family: var(--sb-font-sans);
-  color: inherit;
-}
-
-code,
-pre,
-kbd {
-  font-family: var(--sb-font-mono);
-}
-
-h1, h2, h3, h4, .sb-heading-display {
+.sb-heading-display {
   font-family: var(--sb-font-sans);
   color: var(--sb-text);
   font-weight: 600;
   letter-spacing: -0.022em;
-  margin: 0;
 }
 
 .sb-hero-title {
@@ -283,7 +319,14 @@ h1, h2, h3, h4, .sb-heading-display {
 .sb-card-interactive:hover {
   transform: translateY(-2px);
   box-shadow: var(--sb-shadow-md);
-  border-color: #DCD2E6;
+  border-color: var(--sb-border-strong);
+}
+
+.sb-surface-wash {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F5FC 100%);
+  border: 1px solid rgba(234, 228, 236, 0.92);
+  border-radius: var(--sb-radius-lg);
+  box-shadow: var(--sb-shadow-sm);
 }
 
 .sb-reveal {

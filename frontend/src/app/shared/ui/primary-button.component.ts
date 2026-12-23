@@ -32,11 +32,12 @@ import { Component, computed, input, output } from '@angular/core';
       font-weight: 600;
       cursor: pointer;
       transition: background-color var(--sb-transition), transform var(--sb-transition), box-shadow var(--sb-transition);
-      box-shadow: 0 2px 8px rgba(128, 101, 180, 0.22);
+      box-shadow: 0 2px 6px rgba(107, 86, 168, 0.22);
     }
     .sb-btn-primary:hover:not(:disabled) {
       background-color: var(--sb-primary-hover);
       border-color: var(--sb-primary-hover);
+      box-shadow: 0 4px 12px rgba(107, 86, 168, 0.26);
       transform: translateY(-1px);
     }
     .sb-btn-primary:active:not(:disabled) {

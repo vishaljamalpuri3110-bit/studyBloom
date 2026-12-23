@@ -181,10 +181,10 @@ export class FeaturesPageComponent {
           accent: 'var(--sb-primary)',
         },
         {
-          name: 'Coder Arena, Viva & Peer Battle',
-          summary: 'Practice coding exercises via sandboxed JDoodle execution, oral viva follow-ups, and real-time quiz rooms.',
+          name: 'AI Examiner, Viva & Peer Battle',
+          summary: 'Evaluate written answers against a clear rubric, practice oral viva follow-ups, and join real-time quiz rooms.',
           details: [
-            'Monaco Editor with language selection and test feedback',
+            'Criterion-based answer feedback with missing-point breakdowns',
             'WebSocket peer quiz rooms with server-authoritative scoring',
           ],
           accent: 'var(--sb-success-border)',

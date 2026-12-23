@@ -11,7 +11,6 @@ import {
   FileSearch,
   Calendar,
   Flame,
-  Code2,
   Mic,
   Swords,
   User,
@@ -26,19 +25,18 @@ import { BRAND_LOGO_LIGHT, NavItem } from './ui.types';
 
 export const DEFAULT_STUDY_NAV: NavItem[] = [
   { label: 'Dashboard', route: '/dashboard', icon: 'dashboard', section: 'dashboard' },
-  { label: 'Subjects', route: '/subjects', icon: 'subjects', section: 'learning' },
-  { label: 'Syllabus & PDFs', route: '/syllabus', icon: 'syllabus', section: 'learning' },
+  { label: 'My Subjects', route: '/subjects', icon: 'subjects', section: 'learning' },
+  { label: 'Syllabus & Notes', route: '/syllabus', icon: 'syllabus', section: 'learning' },
   { label: 'AI Tutor', route: '/ai-tutor', icon: 'tutor', section: 'learning' },
   { label: 'Flashcards', route: '/flashcards', icon: 'flashcards', section: 'learning' },
   { label: 'PYQ Analyzer', route: '/pyq-analyzer', icon: 'pyq', section: 'exam' },
   { label: 'AI Examiner', route: '/ai-examiner', icon: 'examiner', section: 'exam' },
-  { label: 'War-Room', route: '/war-room', icon: 'warroom', section: 'exam' },
-  { label: 'Coder Arena', route: '/coder-arena', icon: 'coder', section: 'exam' },
+  { label: 'Exam War-Room', route: '/war-room', icon: 'warroom', section: 'exam' },
+  { label: 'Peer Battle', route: '/peer-battle', icon: 'battle', section: 'exam' },
   { label: 'Study Planner', route: '/study-planner', icon: 'planner', section: 'productivity' },
   { label: 'Profile', route: '/profile', icon: 'profile', section: 'account' },
   { label: 'Settings', route: '/settings', icon: 'settings', section: 'account' },
   { label: 'Viva Simulator', route: '/viva-simulator', icon: 'viva', section: 'experimental' },
-  { label: 'Peer Battle', route: '/peer-battle', icon: 'battle', section: 'experimental' },
 ];
 
 @Component({
@@ -48,8 +46,8 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
   template: `
     @if (mobileOpen()) {
       <div
-        class="fixed inset-0 z-40 lg:hidden"
-        style="background-color: rgba(57, 51, 68, 0.35);"
+        class="fixed inset-0 z-40 lg:hidden backdrop-blur-[2px]"
+        style="background-color: rgba(47, 42, 58, 0.28);"
         (click)="closeMobile.emit()"
       ></div>
     }
@@ -60,7 +58,7 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
       [class.sb-sidebar-collapsed]="collapsed()"
       aria-label="Primary study navigation"
     >
-      <div class="flex items-center justify-between px-3.5 h-16 border-b shrink-0 gap-2" style="border-color: var(--sb-border);">
+      <div class="flex items-center justify-between px-4 h-16 shrink-0 gap-2">
         <a
           routerLink="/"
           class="flex items-center gap-2.5 no-underline min-w-0"
@@ -71,12 +69,12 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
             <img
               [src]="logoSrc"
               alt="StudyBloom flower logo"
-              class="w-9 h-9 rounded-full object-contain shrink-0"
+              class="w-8 h-8 rounded-full object-contain shrink-0"
               (error)="logoFailed.set(true)"
             />
           } @else {
             <span
-              class="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+              class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
               style="background-color: var(--sb-lavender); color: var(--sb-primary);"
             >
               <lucide-icon [img]="FlowerIcon" class="w-4 h-4" aria-hidden="true" />
@@ -84,8 +82,8 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
           }
           @if (!collapsed()) {
             <div class="min-w-0">
-              <span class="block text-sm font-semibold leading-tight truncate" style="color: var(--sb-text);">StudyBloom</span>
-              <span class="block text-[11px] leading-tight mt-0.5 truncate" style="color: var(--sb-muted);">
+              <span class="block text-[0.95rem] font-semibold tracking-tight leading-tight truncate" style="color: var(--sb-text);">StudyBloom</span>
+              <span class="block text-[11px] leading-tight mt-0.5 truncate" style="color: var(--sb-muted-subtle);">
                 Study Workspace
               </span>
             </div>
@@ -96,7 +94,7 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
         <button
           type="button"
           class="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-lg border-0 bg-transparent cursor-pointer hover:bg-[var(--sb-background)] transition-colors shrink-0"
-          style="color: var(--sb-muted);"
+          style="color: var(--sb-muted-subtle);"
           [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
           [title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
           (click)="flags.toggleSidebar()"
@@ -107,7 +105,7 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
         <!-- Mobile close drawer button -->
         <button
           type="button"
-          class="lg:hidden p-1.5 rounded-lg border-0 bg-transparent cursor-pointer"
+          class="lg:hidden p-1.5 rounded-lg border-0 bg-transparent cursor-pointer hover:bg-[var(--sb-background)]"
           style="color: var(--sb-muted);"
           aria-label="Close navigation menu"
           (click)="closeMobile.emit()"
@@ -116,15 +114,15 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
         </button>
       </div>
 
-      <nav class="flex-1 overflow-y-auto sb-slim-scroll px-2.5 py-4 space-y-4">
+      <nav class="flex-1 overflow-y-auto sb-slim-scroll px-3 py-2 pb-6 space-y-5">
         @for (group of visibleSections(); track group.key) {
           <div>
             @if (!collapsed()) {
-              <p class="px-2.5 mb-1.5 text-[11px] font-medium" style="color: var(--sb-muted-subtle);">
+              <p class="px-2.5 mb-1.5 text-[11px] font-medium tracking-[0.02em]" style="color: var(--sb-muted-subtle);">
                 {{ group.label }}
               </p>
             } @else {
-              <div class="mx-2 my-1 border-t" style="border-color: var(--sb-border);"></div>
+              <div class="mx-2 my-1.5 border-t" style="border-color: var(--sb-border);"></div>
             }
             <ul class="list-none m-0 p-0 space-y-0.5">
               @for (item of itemsFor(group.key); track item.route) {
@@ -138,7 +136,7 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
                     [attr.aria-label]="item.label"
                     (click)="onNavigate()"
                   >
-                    <lucide-icon [img]="iconFor(item.icon)" class="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <lucide-icon [img]="iconFor(item.icon)" class="w-[17px] h-[17px] shrink-0 opacity-85" aria-hidden="true" />
                     @if (!collapsed()) {
                       <span class="flex-1 truncate">{{ item.label }}</span>
                       @if (item.badge) {
@@ -166,7 +164,7 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
       bottom: 0;
       left: 0;
       z-index: 45;
-      width: 240px;
+      width: 248px;
       background-color: var(--sb-surface);
       border-right: 1px solid var(--sb-border);
       display: flex;
@@ -190,13 +188,14 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
       }
     }
     .sb-nav-link {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 0.65rem;
+      gap: 0.7rem;
       height: 36px;
-      padding: 0 0.7rem;
-      border-radius: var(--sb-radius-sm);
-      color: var(--sb-text);
+      padding: 0 0.75rem;
+      border-radius: 10px;
+      color: var(--sb-muted);
       text-decoration: none;
       font-size: 0.855rem;
       font-weight: 500;
@@ -208,11 +207,25 @@ export const DEFAULT_STUDY_NAV: NavItem[] = [
     }
     .sb-nav-link:hover {
       background-color: var(--sb-background);
+      color: var(--sb-text);
     }
     .sb-nav-active {
       background-color: var(--sb-lavender) !important;
       color: var(--sb-primary-hover) !important;
       font-weight: 600;
+    }
+    .sb-nav-active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 9999px;
+      background-color: var(--sb-primary);
+    }
+    .sb-nav-link-collapsed.sb-nav-active::before {
+      display: none;
     }
   `],
 })
@@ -233,7 +246,7 @@ export class SidebarComponent {
   protected readonly ExpandIcon = PanelLeftOpen;
 
   private readonly allSections: Array<{ key: NavItem['section']; label: string }> = [
-    { key: 'dashboard', label: 'Dashboard' },
+    { key: 'dashboard', label: 'Workspace' },
     { key: 'learning', label: 'Learning' },
     { key: 'exam', label: 'Exam Preparation' },
     { key: 'productivity', label: 'Productivity' },
@@ -258,7 +271,6 @@ export class SidebarComponent {
     pyq: FileSearch,
     planner: Calendar,
     warroom: Flame,
-    coder: Code2,
     viva: Mic,
     battle: Swords,
     profile: User,

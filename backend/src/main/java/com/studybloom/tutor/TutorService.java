@@ -83,6 +83,10 @@ public class TutorService {
         return aiModelGateway.isAnyModelConfigured();
     }
 
+    public String activeModelName() {
+        return aiModelGateway.isGeminiConfigured() ? aiModelGateway.configuredGeminiModel() : "not-configured";
+    }
+
     @Transactional
     public ConversationDto createConversation(UUID userId, UUID subjectId, UUID topicId, String mode, String title) {
         Subject subject = subjectRepository.findById(subjectId)
@@ -153,8 +157,15 @@ public class TutorService {
             }
         }
 
+        // Single retrieval pass so prompt context and displayed citations always match identically
         List<TutorAi.Citation> richCitations = retrievalService.retrieveRichContext(userId, subject.getId(), retrievalQuery);
-        List<TutorAi.Citation> uiCitations = retrievalService.retrieveRelevant(userId, subject.getId(), retrievalQuery);
+        List<TutorAi.Citation> uiCitations = richCitations.stream()
+                .map(c -> new TutorAi.Citation(
+                        c.filename(),
+                        c.pageNumber(),
+                        c.excerpt().length() > 360 ? c.excerpt().substring(0, 357).trim() + "..." : c.excerpt()
+                ))
+                .toList();
 
         TutorAi.TutorReply reply = tutorAi.reply(
                 userId, subject.getName(), effectiveMode, content.trim(), richCitations, history, includeDiagram
