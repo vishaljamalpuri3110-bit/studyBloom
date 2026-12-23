@@ -45,7 +45,7 @@ describe('Public pages & homepage', () => {
       'PYQ Analyzer',
       'Adaptive Practice',
       'Study Planner',
-      'Coder Arena',
+      'Exam War-Room',
       'Peer Battle',
     ]) {
       expect(text).toContain(feature);

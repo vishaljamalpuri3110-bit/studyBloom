@@ -140,7 +140,7 @@ describe('StudyBloom Shared UI & Dashboard', () => {
     expect(text).toContain('Exam Preparation');
     expect(text).toContain('Productivity');
     expect(text).toContain('Account');
-    expect(text).not.toContain('Peer Battle');
+    expect(text).toContain('Peer Battle');
     expect(text).not.toContain('Viva Simulator');
 
     flags.toggleSidebar();

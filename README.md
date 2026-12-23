@@ -8,8 +8,7 @@ StudyBloom is a personal AI study companion built with **Java 21 + Spring Boot 3
 Copy `.env.example` to `.env` (or export variables in your shell):
 - **Database**: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` (Supabase PostgreSQL with `pgvector`)
 - **Google OAuth**: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-- **Gemini AI**: `GEMINI_API_KEY`, `APP_AI_GEMINI_MODEL=gemini-2.5-flash`
-- **JDoodle Coder Arena**: `JDOODLE_CLIENT_ID`, `JDOODLE_CLIENT_SECRET`
+- **Gemini AI**: `GEMINI_API_KEY`, `APP_AI_GEMINI_MODEL=gemini-3.8-flash`
 - **OCR Microservice (optional)**: `OCR_SERVICE_URL=http://localhost:8000`
 - **SMTP Mail (optional)**: `APP_MAIL_ENABLED`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`
 
@@ -18,7 +17,7 @@ Copy `.env.example` to `.env` (or export variables in your shell):
 cd backend
 mvn spring-boot:run
 ```
-Flyway automatically validates `V1`–`V2` and applies `V3`–`V6` on startup. Health check: `GET http://localhost:8080/api/health`.
+Flyway automatically validates `V1`–`V2` and applies `V3`–`V9` on startup. Health check: `GET http://localhost:8080/api/health`.
 
 ### 3. Run the Frontend
 ```powershell

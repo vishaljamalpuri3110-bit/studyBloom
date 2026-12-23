@@ -40,8 +40,9 @@ import { Component, computed, input, output } from '@angular/core';
       border: 1px solid var(--sb-border);
     }
     .sb-tone-neutral:hover:not(:disabled) {
-      background-color: var(--sb-lavender);
-      border-color: var(--sb-primary);
+      background-color: var(--sb-surface-muted);
+      border-color: var(--sb-border-strong);
+      color: var(--sb-primary-hover);
     }
     .sb-tone-lavender {
       background-color: var(--sb-lavender);
@@ -49,7 +50,7 @@ import { Component, computed, input, output } from '@angular/core';
       border: 1px solid var(--sb-info-border);
     }
     .sb-tone-lavender:hover:not(:disabled) {
-      background-color: #E2D5F5;
+      background-color: #E5DCF5;
     }
     .sb-tone-coral {
       background-color: var(--sb-coral-soft);

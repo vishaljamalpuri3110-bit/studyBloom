@@ -62,9 +62,12 @@ public class Flashcard {
     public UUID getSubjectId() { return subjectId; }
     public UUID getTopicId() { return topicId; }
     public String getFrontText() { return frontText; }
+    public void setFrontText(String frontText) { this.frontText = frontText.trim(); }
     public String getBackText() { return backText; }
+    public void setBackText(String backText) { this.backText = backText.trim(); }
     public String getSourceType() { return sourceType; }
     public String getSourceLabel() { return sourceLabel; }
     public int getDifficulty() { return difficulty; }
+    public void setDifficulty(int difficulty) { this.difficulty = Math.max(1, Math.min(3, difficulty)); }
     public Instant getCreatedAt() { return createdAt; }
 }

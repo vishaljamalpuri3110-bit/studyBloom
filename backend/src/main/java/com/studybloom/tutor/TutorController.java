@@ -51,7 +51,10 @@ public class TutorController {
     @GetMapping("/api/tutor/status")
     public Map<String, Object> status() {
         currentStudentService.requireUserId();
-        return Map.of("aiAvailable", tutorService.isAiAvailable());
+        return Map.of(
+                "aiAvailable", tutorService.isAiAvailable(),
+                "model", tutorService.activeModelName()
+        );
     }
 
     @GetMapping("/api/tutor/conversations")

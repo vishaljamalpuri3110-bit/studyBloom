@@ -1,5 +1,6 @@
 package com.studybloom.examination;
 
+import com.studybloom.ai.PyqAnalyzerAi;
 import com.studybloom.identity.CurrentStudentService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -35,12 +36,17 @@ public class ExaminationController {
             Boolean approved
     ) {}
 
+    public record BulkApprovePayload(List<UUID> questionIds) {}
+    public record SplitQuestionPayload(@NotBlank @Size(max = 4000) String firstText, @NotBlank @Size(max = 4000) String secondText) {}
+    public record MergeQuestionsPayload(@NotNull UUID primaryId, @NotNull UUID secondaryId) {}
+
     public record EvaluatePayload(
             @NotNull UUID subjectId,
             UUID topicId,
             @NotBlank @Size(max = 4000) String questionText,
             @NotBlank @Size(max = 12000) String studentAnswer,
-            @Size(max = 4000) String rubricText
+            @Size(max = 4000) String rubricText,
+            Integer maxMarks
     ) {}
 
     private final ExaminationService examinationService;
@@ -86,6 +92,34 @@ public class ExaminationController {
         );
     }
 
+    @PostMapping("/api/pyq/subjects/{subjectId}/approve-bulk")
+    public java.util.Map<String, Integer> bulkApprove(
+            @PathVariable UUID subjectId,
+            @RequestBody BulkApprovePayload req
+    ) {
+        int count = examinationService.bulkApproveQuestions(currentStudentService.requireUserId(), subjectId, req.questionIds());
+        return java.util.Map.of("approvedCount", count);
+    }
+
+    @PostMapping("/api/pyq/subjects/{subjectId}/deduplicate")
+    public java.util.Map<String, Integer> deduplicate(@PathVariable UUID subjectId) {
+        int removed = examinationService.deduplicateSubjectQuestions(currentStudentService.requireUserId(), subjectId);
+        return java.util.Map.of("removedCount", removed);
+    }
+
+    @PostMapping("/api/pyq/questions/{questionId}/split")
+    public List<ExaminationService.PyqQuestionDto> split(
+            @PathVariable UUID questionId,
+            @Valid @RequestBody SplitQuestionPayload req
+    ) {
+        return examinationService.splitQuestion(currentStudentService.requireUserId(), questionId, req.firstText(), req.secondText());
+    }
+
+    @PostMapping("/api/pyq/questions/merge")
+    public ExaminationService.PyqQuestionDto merge(@Valid @RequestBody MergeQuestionsPayload req) {
+        return examinationService.mergeQuestions(currentStudentService.requireUserId(), req.primaryId(), req.secondaryId());
+    }
+
     @DeleteMapping("/api/pyq/questions/{questionId}")
     public void deleteQuestion(@PathVariable UUID questionId) {
         examinationService.deleteQuestion(currentStudentService.requireUserId(), questionId);
@@ -94,6 +128,14 @@ public class ExaminationController {
     @GetMapping("/api/pyq/subjects/{subjectId}/trends")
     public ExaminationService.PyqTrendsResponse trends(@PathVariable UUID subjectId) {
         return examinationService.getTrends(currentStudentService.requireUserId(), subjectId);
+    }
+
+    @PostMapping("/api/pyq/subjects/{subjectId}/practice")
+    public List<PyqAnalyzerAi.PracticeQuestion> generatePractice(
+            @PathVariable UUID subjectId,
+            @RequestBody ExaminationService.PracticeGenRequest req
+    ) {
+        return examinationService.generatePractice(currentStudentService.requireUserId(), subjectId, req);
     }
 
     @GetMapping("/api/pyq/topics/{topicId}/questions")
@@ -106,7 +148,7 @@ public class ExaminationController {
         return examinationService.evaluateDescriptiveAnswer(
                 currentStudentService.requireUserId(),
                 new ExaminationService.EvaluateAnswerRequest(
-                        req.subjectId(), req.topicId(), req.questionText(), req.studentAnswer(), req.rubricText()
+                        req.subjectId(), req.topicId(), req.questionText(), req.studentAnswer(), req.rubricText(), req.maxMarks()
                 )
         );
     }

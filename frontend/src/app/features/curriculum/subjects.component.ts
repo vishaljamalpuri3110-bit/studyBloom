@@ -33,7 +33,7 @@ import { CurriculumService, SubjectSummary } from './curriculum.service';
   ],
   template: `
     <sb-app-shell
-      pageTitle="Subjects"
+      pageTitle="My Subjects"
       [displayName]="auth.user()?.displayName || 'Student'"
       [examGoal]="auth.user()?.examGoal || ''"
       [xp]="auth.user()?.xp ?? 0"
@@ -41,9 +41,9 @@ import { CurriculumService, SubjectSummary } from './curriculum.service';
       (logoutRequested)="auth.logout()"
     >
       <sb-page-header
-        eyebrow="Curriculum"
-        title="Subjects"
-        subtitle="Organize your courses, exam dates, and syllabus units."
+        eyebrow="Learning"
+        title="My Subjects"
+        subtitle="Organize your courses, exam dates, and progress in one place."
       >
         <div actions>
           <sb-primary-button size="sm" (clicked)="showForm.set(!showForm())">
@@ -65,7 +65,7 @@ import { CurriculumService, SubjectSummary } from './curriculum.service';
         }
 
         @if (showForm()) {
-          <sb-study-card title="Create a new subject" subtitle="Add your course details and optional target exam date">
+          <sb-study-card variant="soft" title="Create a new subject" subtitle="Add your course details and optional target exam date">
             <form [formGroup]="form" (ngSubmit)="createSubject()" class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="md:col-span-1">
                 <label for="subj-name" class="block text-sm font-medium mb-1.5">Subject name</label>

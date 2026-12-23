@@ -83,6 +83,7 @@ public class Topic {
 
     public UUID getId() { return id; }
     public UUID getUnitId() { return unitId; }
+    public void setUnitId(UUID unitId) { this.unitId = unitId; }
     public UUID getSubjectId() { return subjectId; }
     public UUID getUserId() { return userId; }
     public String getTitle() { return title; }
@@ -100,4 +101,5 @@ public class Topic {
     public int getDifficultyLevel() { return difficultyLevel; }
     public void setDifficultyLevel(int difficultyLevel) { this.difficultyLevel = difficultyLevel; }
     public int getOrderIndex() { return orderIndex; }
+    public void setOrderIndex(int orderIndex) { this.orderIndex = orderIndex; }
 }

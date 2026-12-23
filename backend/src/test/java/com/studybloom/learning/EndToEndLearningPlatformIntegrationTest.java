@@ -2,9 +2,6 @@ package com.studybloom.learning;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.studybloom.coder.CodeExecutionProvider;
-import com.studybloom.coder.CoderArenaController;
-import com.studybloom.coder.CoderArenaService;
 import com.studybloom.curriculum.CurriculumDtos;
 import com.studybloom.tutor.TutorController;
 import jakarta.servlet.http.Cookie;
@@ -20,19 +17,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -50,9 +43,6 @@ class EndToEndLearningPlatformIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @MockitoBean
-    private CodeExecutionProvider executionProvider;
 
     @Test
     void fullStudentLearningWorkflowEnforcesOwnershipAndDeterministicScoring() throws Exception {
@@ -176,33 +166,7 @@ class EndToEndLearningPlatformIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.examWithin24Hours").value(true));
 
-        // 7. Coder Arena with mocked JDoodle provider
-        when(executionProvider.isConfigured()).thenReturn(true);
-        when(executionProvider.supportedLanguages()).thenReturn(List.of(
-                new CodeExecutionProvider.RuntimeLanguage("java", "Java 21", "java", "5", "java")
-        ));
-        when(executionProvider.execute(any()))
-                .thenReturn(new CodeExecutionProvider.ExecutionResult(true, false, false, "SUCCESS", "15\n", "", "0.02", "18000"))
-                .thenReturn(new CodeExecutionProvider.ExecutionResult(true, false, false, "SUCCESS", "20\n", "", "0.02", "18000"))
-                .thenReturn(new CodeExecutionProvider.ExecutionResult(true, false, false, "SUCCESS", "42\n", "", "0.02", "18000"));
-
-        MvcResult chRes = mockMvc.perform(get("/api/coder-arena/challenges?subjectId=" + subjectId + "&topicId=" + topicId)
-                        .cookie(studentA))
-                .andExpect(status().isOk())
-                .andReturn();
-        UUID challengeId = UUID.fromString(objectMapper.readTree(chRes.getResponse().getContentAsString()).get(0).get("id").asText());
-
-        mockMvc.perform(post("/api/coder-arena/submit")
-                        .cookie(studentA)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CoderArenaController.SubmitCodeRequest(
-                                challengeId, "java", "public class Main { public static void main(String[] a){} }", "", false))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACCEPTED"))
-                .andExpect(jsonPath("$.passedCount").value(3));
-
-        // 8. Peer Battle room lifecycle + server-authoritative 10x10 scoring
+        // 7. Peer Battle room lifecycle + server-authoritative 10x10 scoring
         MvcResult roomRes = mockMvc.perform(post("/api/battles/rooms")
                         .cookie(studentA)
                         .with(csrf())

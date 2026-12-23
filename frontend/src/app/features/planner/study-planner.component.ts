@@ -41,6 +41,10 @@ interface StudyPlanResponse {
   examDate: string | null;
   daysRemaining: number;
   warRoomActive: boolean;
+  dailyBudgetMinutes?: number;
+  totalPlannedMinutes?: number;
+  overloadedDaysCount?: number;
+  scheduleWarning?: string | null;
   items: PlanItem[];
 }
 
@@ -79,15 +83,15 @@ interface SelectableTopic {
     >
       <sb-page-header
         title="Study Planner"
-        subtitle="Prioritized daily schedule driven by topic weakness, exam date, study target, and historical PYQ frequency."
+        subtitle="A calm daily schedule built around your exam date, available hours, and topics that need more focus."
       >
         <div actions class="flex flex-wrap gap-2">
           <sb-secondary-button size="sm" tone="neutral" [loading]="rescheduling()" (clicked)="rescheduleMissed()">
-            Reschedule Missed to Today
+            Move Missed to Today
           </sb-secondary-button>
           @if (plan()?.warRoomActive) {
             <sb-primary-button size="sm" (clicked)="go('/war-room')">
-              Enter War-Room (&lt;24h)
+              Open Exam War-Room
             </sb-primary-button>
           }
         </div>
@@ -216,9 +220,21 @@ interface SelectableTopic {
                     class="sb-input"
                   />
                 </div>
+                <div>
+                  <label for="pl-minutes" class="block text-xs font-medium mb-1">Daily study budget (minutes)</label>
+                  <input
+                    id="pl-minutes"
+                    type="number"
+                    min="15"
+                    max="600"
+                    step="15"
+                    [(ngModel)]="dailyStudyMinutes"
+                    class="sb-input"
+                  />
+                </div>
                 <p class="text-xs m-0" style="color: var(--sb-muted);">
                   @if (hasApprovedTopics()) {
-                    Syllabus approved ({{ approvedTopicCount() }} topics · daily target {{ auth.user()?.dailyStudyMinutes ?? 90 }}m).
+                    Syllabus approved ({{ approvedTopicCount() }} topics · prioritizes weakness, mistakes &amp; PYQ hits).
                   } @else {
                     Approve syllabus topics above to enable plan generation.
                   }
@@ -235,7 +251,7 @@ interface SelectableTopic {
               </div>
             </sb-study-card>
 
-            <sb-study-card title="Focus Study Timer" subtitle="Track deep study sessions" class="lg:col-span-2">
+            <sb-study-card variant="soft" title="Focus Study Timer" subtitle="Track deep study sessions" class="lg:col-span-2">
               <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                   <p class="text-3xl font-semibold m-0">{{ formattedTimer() }}</p>
@@ -254,9 +270,20 @@ interface SelectableTopic {
           </div>
 
           @if (plan(); as p) {
+            @if (p.scheduleWarning) {
+              <div
+                class="rounded-xl border px-4 py-3 text-sm"
+                style="background-color: var(--sb-warning-bg); border-color: var(--sb-warning-border); color: var(--sb-warning-text);"
+                role="status"
+              >
+                {{ p.scheduleWarning }}
+              </div>
+            }
+
             <sb-study-card
+              variant="flat"
               [title]="p.subjectName + ' Schedule'"
-              [subtitle]="p.examDate ? 'Exam: ' + p.examDate + ' (' + p.daysRemaining + ' days)' : 'No exam date set'"
+              [subtitle]="(p.examDate ? 'Exam: ' + p.examDate + ' (' + p.daysRemaining + ' days)' : 'No exam date set') + (p.totalPlannedMinutes ? ' · ' + p.totalPlannedMinutes + 'm planned total · Daily target ' + (p.dailyBudgetMinutes ?? dailyStudyMinutes) + 'm' : '')"
             >
               @if (p.items.length === 0) {
                 <p class="text-sm m-0" style="color: var(--sb-muted);">
@@ -265,33 +292,48 @@ interface SelectableTopic {
                     : 'Approve your syllabus topics above first, then click "Generate Priority Plan".' }}
                 </p>
               } @else {
-                <ul class="list-none m-0 p-0 divide-y" style="border-color: var(--sb-border);">
-                  @for (item of p.items; track item.id) {
-                    <li class="py-3 flex flex-wrap items-center justify-between gap-3">
-                      <label class="flex items-center gap-3 cursor-pointer min-w-0 flex-1">
-                        <input
-                          type="checkbox"
-                          [checked]="item.completed"
-                          (change)="toggleItem(item)"
-                        />
-                        <span class="min-w-0">
-                          <span class="block text-sm font-semibold" [class.line-through]="item.completed">
-                            {{ item.topicTitle }}
-                          </span>
-                          <span class="sb-label block text-xs">
-                            {{ item.scheduledDate }} · {{ item.plannedMinutes }} min · Priority {{ item.priorityScore }}
-                          </span>
+                <div class="space-y-6">
+                  @for (group of groupedPlanItems(); track group.date) {
+                    <section>
+                      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 border-b" style="border-color: var(--sb-border);">
+                        <h4 class="m-0 text-sm font-semibold">{{ group.label }}</h4>
+                        <span
+                          class="text-xs font-medium"
+                          [style.color]="group.totalMinutes > (p.dailyBudgetMinutes ?? dailyStudyMinutes) ? 'var(--sb-warning-text)' : 'var(--sb-muted)'"
+                        >
+                          {{ group.totalMinutes }} min planned
                         </span>
-                      </label>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <sb-mastery-badge [score]="item.currentMastery" size="sm" />
-                        <sb-secondary-button size="sm" tone="lavender" (clicked)="go('/learn/' + item.topicId)">
-                          Study
-                        </sb-secondary-button>
                       </div>
-                    </li>
+                      <ul class="list-none m-0 p-0 divide-y" style="border-color: var(--sb-border);">
+                        @for (item of group.items; track item.id) {
+                          <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+                            <label class="flex items-center gap-3 cursor-pointer min-w-0 flex-1">
+                              <input
+                                type="checkbox"
+                                [checked]="item.completed"
+                                (change)="toggleItem(item)"
+                              />
+                              <span class="min-w-0">
+                                <span class="block text-sm font-semibold" [class.line-through]="item.completed">
+                                  {{ item.topicTitle }}
+                                </span>
+                                <span class="sb-label block text-xs">
+                                  {{ item.plannedMinutes }} min · Priority {{ item.priorityScore }}
+                                </span>
+                              </span>
+                            </label>
+                            <div class="flex items-center gap-2 shrink-0">
+                              <sb-mastery-badge [score]="item.currentMastery" size="sm" />
+                              <sb-secondary-button size="sm" tone="lavender" (clicked)="go('/learn/' + item.topicId)">
+                                Study
+                              </sb-secondary-button>
+                            </div>
+                          </li>
+                        }
+                      </ul>
+                    </section>
                   }
-                </ul>
+                </div>
               }
             </sb-study-card>
           }
@@ -320,11 +362,29 @@ export class StudyPlannerComponent implements OnInit, OnDestroy {
   protected readonly draftTopicRows = signal<SelectableTopic[]>([]);
   protected readonly plan = signal<StudyPlanResponse | null>(null);
   protected examDate = '';
+  protected dailyStudyMinutes = 90;
 
   protected readonly hasApprovedTopics = computed(() => this.approvedTopicCount() > 0);
   protected readonly selectedDraftCount = computed(() =>
     this.draftTopicRows().filter((r) => r.included && r.title.trim().length > 0).length
   );
+
+  protected readonly groupedPlanItems = computed(() => {
+    const items = this.plan()?.items ?? [];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const map = new Map<string, PlanItem[]>();
+    for (const it of items) {
+      const list = map.get(it.scheduledDate) ?? [];
+      list.push(it);
+      map.set(it.scheduledDate, list);
+    }
+    return Array.from(map.entries()).map(([date, list]) => ({
+      date,
+      label: date === todayIso ? `Today (${date})` : date,
+      totalMinutes: list.reduce((sum, i) => sum + i.plannedMinutes, 0),
+      items: list,
+    }));
+  });
 
   protected readonly elapsedSeconds = signal(0);
   protected readonly timerRunning = signal(false);
@@ -338,6 +398,7 @@ export class StudyPlannerComponent implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
+    this.dailyStudyMinutes = this.auth.user()?.dailyStudyMinutes ?? 90;
     try {
       const subjs = await this.curriculum.listSubjects();
       this.subjects.set(subjs);
@@ -365,6 +426,9 @@ export class StudyPlannerComponent implements OnInit, OnDestroy {
     ]);
     this.plan.set(res);
     this.examDate = res.examDate ?? '';
+    if (res.dailyBudgetMinutes) {
+      this.dailyStudyMinutes = res.dailyBudgetMinutes;
+    }
     const topicCount = detail.units.reduce((sum, u) => sum + u.topics.length, 0);
     this.approvedTopicCount.set(topicCount);
 
@@ -443,10 +507,12 @@ export class StudyPlannerComponent implements OnInit, OnDestroy {
       const res = await firstValueFrom(
         this.http.post<StudyPlanResponse>(`/api/planner/subjects/${subjId}/generate`, {
           examDate: this.examDate || null,
+          dailyStudyMinutes: this.dailyStudyMinutes,
         })
       );
       this.plan.set(res);
-      this.statusMessage.set('Priority study plan generated from your approved topics and mastery.');
+      await this.auth.restoreSession();
+      this.statusMessage.set('Priority study plan generated from your approved topics, mistakes, and mastery.');
     } catch (err) {
       this.errorMessage.set(extractApiErrorMessage(err));
     } finally {

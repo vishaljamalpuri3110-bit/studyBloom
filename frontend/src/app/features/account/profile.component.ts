@@ -277,7 +277,7 @@ interface LeaderboardEntry {
             }
           </sb-study-card>
 
-          <sb-study-card title="Study Leaderboard" subtitle="Peer standing by XP">
+          <sb-study-card variant="flat" title="Study Leaderboard" subtitle="Peer standing by XP">
             @if (leaderboard().length === 0) {
               <p class="text-sm m-0" style="color: var(--sb-muted);">No leaderboard entries yet.</p>
             } @else {

@@ -154,42 +154,91 @@ public class SyllabusService {
         }
 
         UUID subjectId = syllabus.getSubjectId();
-        topicRepository.deleteBySubjectId(subjectId);
-        unitRepository.deleteBySubjectId(subjectId);
 
+        // Reconcile units and topics in place so re-approving an edited syllabus
+        // preserves existing topic IDs, lessons, mastery history, flashcards, PYQ links, and plans.
+        List<Unit> existingUnits = unitRepository.findBySubjectIdOrderByOrderIndexAsc(subjectId);
+        Map<String, Unit> existingUnitsByKey = new LinkedHashMap<>();
+        for (Unit u : existingUnits) {
+            existingUnitsByKey.putIfAbsent(normalizeTitle(u.getTitle()), u);
+        }
+        List<Topic> existingTopics = topicRepository.findBySubjectIdOrderByOrderIndexAsc(subjectId);
+        Map<String, Topic> existingTopicsByKey = new LinkedHashMap<>();
+        for (Topic t : existingTopics) {
+            existingTopicsByKey.putIfAbsent(normalizeTitle(t.getTitle()), t);
+        }
+
+        List<UUID> existingTopicIds = existingTopics.stream().map(Topic::getId).toList();
+        if (!existingTopicIds.isEmpty()) {
+            prerequisiteRepository.deleteByTopicIdIn(existingTopicIds);
+        }
+
+        Map<UUID, Unit> keptUnits = new LinkedHashMap<>();
+        Map<UUID, Topic> keptTopics = new LinkedHashMap<>();
         Map<String, Topic> topicByNormalizedTitle = new LinkedHashMap<>();
         List<PendingPrereq> pendingPrereqs = new ArrayList<>();
         int topicOrder = 0;
 
         for (int uIdx = 0; uIdx < units.size(); uIdx++) {
             CurriculumDtos.EditableUnitDraft unitDraft = units.get(uIdx);
-            Unit savedUnit = unitRepository.save(new Unit(
-                    subjectId,
-                    unitDraft.title().trim(),
-                    unitDraft.description() != null ? unitDraft.description().trim() : "",
-                    uIdx
-            ));
+            String uTitle = unitDraft.title().trim();
+            String uDesc = unitDraft.description() != null ? unitDraft.description().trim() : "";
+            String uKey = normalizeTitle(uTitle);
+
+            Unit unit = existingUnitsByKey.get(uKey);
+            if (unit != null && !keptUnits.containsKey(unit.getId())) {
+                unit.setTitle(uTitle);
+                unit.setDescription(uDesc);
+                unit.setOrderIndex(uIdx);
+                unit = unitRepository.save(unit);
+            } else {
+                unit = unitRepository.save(new Unit(subjectId, uTitle, uDesc, uIdx));
+            }
+            keptUnits.put(unit.getId(), unit);
 
             for (CurriculumDtos.EditableTopicDraft tDraft : unitDraft.topics()) {
+                String tTitle = tDraft.title().trim();
+                String tModule = tDraft.moduleName() != null && !tDraft.moduleName().isBlank()
+                        ? tDraft.moduleName().trim() : unit.getTitle();
+                String tDesc = tDraft.description() != null ? tDraft.description().trim() : "";
                 String objectives = tDraft.learningObjectives() == null
                         ? ""
                         : String.join("\n", tDraft.learningObjectives());
-                double weight = Math.max(0.5, tDraft.estimatedMinutes() / 30.0);
-                Topic savedTopic = topicRepository.save(new Topic(
-                        savedUnit.getId(),
-                        subjectId,
-                        userId,
-                        tDraft.title().trim(),
-                        tDraft.moduleName() != null ? tDraft.moduleName().trim() : savedUnit.getTitle(),
-                        tDraft.description() != null ? tDraft.description().trim() : "",
-                        objectives,
-                        tDraft.estimatedMinutes(),
-                        weight,
-                        tDraft.difficultyLevel(),
-                        topicOrder++
-                ));
+                int mins = Math.max(15, Math.min(240, tDraft.estimatedMinutes() <= 0 ? 35 : tDraft.estimatedMinutes()));
+                int diff = Math.max(1, Math.min(3, tDraft.difficultyLevel() <= 0 ? 1 : tDraft.difficultyLevel()));
+                double weight = Math.max(0.5, mins / 30.0);
+                String tKey = normalizeTitle(tTitle);
 
-                topicByNormalizedTitle.putIfAbsent(normalizeTitle(savedTopic.getTitle()), savedTopic);
+                Topic savedTopic = existingTopicsByKey.get(tKey);
+                if (savedTopic != null && !keptTopics.containsKey(savedTopic.getId())) {
+                    savedTopic.setUnitId(unit.getId());
+                    savedTopic.setTitle(tTitle);
+                    savedTopic.setModuleName(tModule);
+                    savedTopic.setDescription(tDesc);
+                    savedTopic.setLearningObjectives(objectives);
+                    savedTopic.setEstimatedMinutes(mins);
+                    savedTopic.setCurriculumWeight(weight);
+                    savedTopic.setDifficultyLevel(diff);
+                    savedTopic.setOrderIndex(topicOrder++);
+                    savedTopic = topicRepository.save(savedTopic);
+                } else {
+                    savedTopic = topicRepository.save(new Topic(
+                            unit.getId(),
+                            subjectId,
+                            userId,
+                            tTitle,
+                            tModule,
+                            tDesc,
+                            objectives,
+                            mins,
+                            weight,
+                            diff,
+                            topicOrder++
+                    ));
+                }
+                keptTopics.put(savedTopic.getId(), savedTopic);
+
+                topicByNormalizedTitle.putIfAbsent(tKey, savedTopic);
                 if (tDraft.prerequisiteTitles() != null) {
                     for (String prereqTitle : tDraft.prerequisiteTitles()) {
                         if (prereqTitle != null && !prereqTitle.isBlank()) {
@@ -200,12 +249,26 @@ public class SyllabusService {
             }
         }
 
+        // Remove only topics/units that are no longer part of the approved syllabus
+        for (Topic oldTopic : existingTopics) {
+            if (!keptTopics.containsKey(oldTopic.getId())) {
+                topicRepository.delete(oldTopic);
+            }
+        }
+        for (Unit oldUnit : existingUnits) {
+            if (!keptUnits.containsKey(oldUnit.getId())) {
+                unitRepository.delete(oldUnit);
+            }
+        }
+
         // Persist only earlier-defined / acyclic prerequisite relationships
+        java.util.Set<String> addedEdges = new java.util.HashSet<>();
         for (PendingPrereq link : pendingPrereqs) {
             Topic prereq = topicByNormalizedTitle.get(link.prereqKey());
             if (prereq != null
                     && !prereq.getId().equals(link.topic().getId())
-                    && prereq.getOrderIndex() < link.topic().getOrderIndex()) {
+                    && prereq.getOrderIndex() < link.topic().getOrderIndex()
+                    && addedEdges.add(link.topic().getId() + ":" + prereq.getId())) {
                 prerequisiteRepository.save(new TopicPrerequisite(link.topic().getId(), prereq.getId()));
             }
         }
@@ -213,7 +276,8 @@ public class SyllabusService {
         syllabus.setStatus("APPROVED");
         syllabusRepository.save(syllabus);
         gamificationService.awardBadgeIfMissing(userId, "SYLLABUS_ARCHITECT");
-        auditService.record(userId, "SYLLABUS_APPROVE", "SUCCESS", "Approved syllabus " + syllabusId);
+        auditService.record(userId, "SYLLABUS_APPROVE", "SUCCESS",
+                "Approved syllabus " + syllabusId + " (" + keptUnits.size() + " units, " + keptTopics.size() + " topics)");
 
         return subjectService.getDetail(userId, subjectId);
     }
